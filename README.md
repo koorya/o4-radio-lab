@@ -26,6 +26,46 @@ variables and differences from the original working kit are in [scripts/README.m
 The scripts come from the project's working kit. Checksums of the key artifacts are in
 [scripts/README.md](scripts/README.md).
 
+## Quick start (fresh unit, build 29696)
+
+From a fresh clone to the picture on an analog TV. Commands are from the repository root; the serial
+`123456789ABCDEF` is the one the scripts expect. Nothing is written to flash; a reboot returns the
+stock state. Details of each step are in §2–§7 and in "Live camera video" below.
+
+```bash
+git clone https://github.com/koorya/o4-radio-lab.git
+cd o4-radio-lab
+
+# openO4 venv (offline, from third_party)
+(cd third_party/openO4 && python3 -m venv .venv && \
+ SP=$(ls -d .venv/lib/python*/site-packages) && \
+ printf '%s\n%s\n' "$PWD" "$PWD/../pyusb" > "$SP/o4_vendor.pth" && \
+ printf '#!/bin/sh\n"$(dirname "$0")/python" -c "import sys; from openo4.cli import main; sys.exit(main())"\n' > .venv/bin/openo4 && \
+ chmod +x .venv/bin/openo4 && .venv/bin/python -c "import openo4.duml, usb; print('venv ok')")
+
+# 1. root-ADB in RAM
+scripts/openo4/ram-root-new.sh
+adb -s 123456789ABCDEF shell id        # uid=0
+
+# 2. radio up (1020)
+third_party/openO4/.venv/bin/python scripts/tools/o4shell.py \
+    'sysmode_client -e usb_disconnect --event; sleep 8; lsusb | grep 2ca3'
+adb -s 123456789ABCDEF shell cat /sys/bus/usb/devices/2-1/idProduct   # 1020
+
+# 3. s2ctl to the module
+adb -s 123456789ABCDEF push scripts/s2ctl/s2ctl /data/local/tmp/o4ntsc/s2ctl
+adb -s 123456789ABCDEF shell chmod 755 /data/local/tmp/o4ntsc/s2ctl
+
+# 4. static test card:
+(cd scripts/s2fm_hw && scripts/run.sh CARD)
+#    or live color camera:
+scripts/s2cam/flash_and_run.sh
+```
+
+Check: the analog TV on R5 (5806.5 MHz) shows the test card or the camera picture; for the camera
+`scripts/s2cam/stat.sh CHECK` prints `TOTAL: within limits` (wait ~1 minute after start). To stop:
+`adb -s 123456789ABCDEF shell 'kill $(pidof s2bulk)'`; return to stock — §9.
+
 ## Picture
 
 ![Test card "HELLO O4 ANALOG"](reference/hello-o4-analog.png)
