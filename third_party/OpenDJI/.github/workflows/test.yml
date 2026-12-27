@@ -1,0 +1,81 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: mod control-plane tests
+        run: python3 -m unittest discover -s mods/tests -p 'test_odji_ctl.py' -v
+      - name: sdr host tests
+        run: |
+          cd sdr
+          python3 -B -m unittest test_s2_ap_bringup test_s2_ap_bringup_wm1695 test_l1c2_trial test_sdr_stage_dir
+          gcc -O2 -Wall analog_routes.c test_analog_routes.c -o /tmp/t_ar && /tmp/t_ar
+          gcc -O2 -Wall rx_diversity.c test_rx_diversity.c -o /tmp/t_div && /tmp/t_div
+          gcc -O2 -Wall usb_bulk.c test_usb_bulk.c -o /tmp/t_ub && /tmp/t_ub
+          gcc -O2 -Wall -Wextra usb_bulk.c usb_async.c test_usb_async.c -o /tmp/t_ua && /tmp/t_ua
+          gcc -O2 -Wall -Wextra test_tx_guard.c -o /tmp/t_txguard && /tmp/t_txguard
+          gcc -O2 -Wall -Wextra test_capture_diag.c -o /tmp/t_capdiag && /tmp/t_capdiag
+          gcc -O2 -Wall test_video_state.c -o /tmp/t_vs && /tmp/t_vs
+          gcc -O2 -Wall test_search_hold.c -o /tmp/t_sh && /tmp/t_sh
+          gcc -O2 -Wall test_fm_s8_ap.c -lm -o /tmp/t_fm && /tmp/t_fm
+          gcc -O3 -Wall -Wextra -DODJI_FM_CVBS_TEST fm_cvbs_demod.c rx_diversity.c test_fm_cvbs.c -lm -o /tmp/t_cvbs && /tmp/t_cvbs
+          /tmp/t_cvbs --transients
+          /tmp/t_cvbs --diversity
+          /tmp/t_cvbs --n3-pairs
+          /tmp/t_cvbs --n3-quad
+          /tmp/t_cvbs --n3-sync
+          /tmp/t_cvbs --timing
+          gcc -O2 -Wall -Wextra -I . test_soc_temp.c -o /tmp/t_soct && /tmp/t_soct
+          gcc -O2 -Wall test_dvr_helpers.c -o /tmp/t_dvr_helpers && /tmp/t_dvr_helpers
+          gcc -O3 -Wall -Wextra test_dvr_e2e.c fm_cvbs_demod.c -lm -o /tmp/t_dvr_e2e && /tmp/t_dvr_e2e
+          bash ../mods/mods/sdr-view/test_host.sh
+          gcc -O2 -Wall test_canvas_shm_race.c -o /tmp/t_canvas && /tmp/t_canvas
+      - name: N3 AP8 publication and SIMD equivalence (offline AArch64)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user clang lld
+          bash sdr/test_n3_ap8.sh
+      - name: Kernel ABI and storage helper tests (offline)
+        run: |
+          python3 tools/kernel/kernel_exports.py --self-test
+          python3 -m unittest discover -s tools/kernel -p 'test_*.py' -v
+      - name: n3_selinux host and module build tests (offline)
+        run: |
+          python3 -m unittest discover -s tools/root/tests -p 'test_n3_selinux*.py' -v
+      - name: rescue tool host tests (offline)
+        run: |
+          python3 -m unittest discover -s tools/rescue -p 'test_*.py' -v
+      - name: N3 DMA layout checks
+        run: |
+          python3 -m pip install numpy
+          python3 sdr/test_n3_lanes.py
+          python3 sdr/test_n3_replay_summary.py
+      - name: field tools tests
+        run: |
+          python3 tools/gate_stats.py --selftest
+          python3 sdr/quiet_window_probe.py --selftest
+          python3 tools/field/n3_usb_census.py --selftest
+          python3 tools/field/n3_tx_poc21_gate.py --selftest
+          python3 -m unittest discover -s tools/field/tests -p 'test_*.py' -v
+      - name: pigeon and g2-video0 tests
+        run: |
+          python3 tools/pigeon/pigeon_unpack.py selftest
+          python3 -m unittest discover -s tools/pigeon -p 'test_*.py' -v
+          make -C mods test-g2-video0
+          bash -n sdr/g2_analog_start.sh
+      - name: application tests
+        run: |
+          python3 -m unittest discover -s apps/ant-heatmap -p 'test_*.py' -v
+          python3 -m unittest discover -s apps/ant-compass -p 'test_*.py' -v
+          python3 -m unittest discover -s apps/rf-motion -p 'test_*.py' -v
+          python3 -m unittest discover -s apps/blackbox-viewer -p 'test_*.py' -v

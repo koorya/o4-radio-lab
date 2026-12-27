@@ -1,0 +1,27 @@
+{
+  "name": "s2door_test",
+  "product": "0xb10000",
+  "auth": "PRAK",
+  "enc": "TBIE",
+  "scb": "0x03",
+  "format_flags": "0x01000000",
+  "entry": "0x61128000",
+  "sections": [
+    {
+      "tag": "BLLK",
+      "addr": "0x48020000",
+      "rel": "0x640",
+      "data_hex": "41"
+    },
+    {
+      "tag": "DAT1",
+      "addr": "0x61128000",
+      "data_hex": "deadbeefcafebabe"
+    },
+    {
+      "tag": "ZERO",
+      "addr": "0x57000",
+      "fill": { "value": 0, "size": 64 }
+    }
+  ]
+}

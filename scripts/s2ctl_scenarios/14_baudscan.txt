@@ -1,0 +1,40 @@
+agent 0
+reset
+brload /vendor/modem_firmware/sparrow2/bootarea.img
+fb
+tty ttyS0 115200
+send
+send help
+log 600
+tty ttyS0 1500000
+send
+send help
+log 600
+tty ttyS0 3000000
+send
+send help
+log 600
+tty ttyS7 115200
+send
+send help
+log 600
+tty ttyS7 1500000
+send
+send help
+log 600
+tty ttyS7 3000000
+send
+send help
+log 600
+tty ttyS5 115200
+send
+send help
+log 600
+tty ttyS5 1500000
+send
+send help
+log 600
+tty ttyS5 3000000
+send
+send help
+log 600

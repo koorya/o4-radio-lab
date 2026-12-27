@@ -1,0 +1,15 @@
+agent 0
+tty ttyS5 921600
+send
+send
+reset
+send
+send
+brload /vendor/modem_firmware/sparrow2/bootarea.img
+send
+send
+send
+lk
+con help
+dump 0x61100000 0x16000 /data/local/tmp/o4ntsc/lk.bin
+dump 0x57000 0x80 /data/local/tmp/o4ntsc/lk_blfa.bin

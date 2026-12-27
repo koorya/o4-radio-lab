@@ -1,0 +1,29 @@
+name: "Two drones at once (5.8 GHz)"
+type: multi_drone
+
+# Two simultaneous targets spaced 18 MHz apart (offsets -9 / +9 MHz).
+#
+# Why 18 MHz: one realistic FPV carrier occupies ~11.5 MHz (-30 dB, measured).
+# Below ~14 MHz of spacing the notch between the two peaks collapses to ~16 dB and
+# the detector sees ONE wide blob instead of two targets; at 18 MHz the notch is
+# ~36 dB (cleanly separated) while only 0.34% of the power folds past Nyquist.
+#
+# Why not wider HERE: the Pluto+ tops out at 30.72 MSPS (verified on it — 40, 50
+# and 61.44 MSPS are rejected with errno 22, and disabling the TX FIR does not lift
+# it), which caps the spacing at ~20 MHz. That is a property of THAT board, not of
+# the tool: the Nano on Tezuka firmware accepts 61.44 MSPS, where ~32 MHz of
+# spacing fits with room to spare. This file stays at 30.72 so it runs on both.
+signal:
+  standard: PAL50
+  pattern: color_bars    # realistic FPV profile — what the detector actually recognizes
+  sample_rate: 30.72e6   # device maximum; fits both carriers plus their sidebands
+  deviation_pp_hz: 7.0e6
+  gain_db: -6
+
+multi_drone:
+  center_channel: R4     # Pluto carrier = 5769 MHz (centre of the pair)
+  # offset_mhz — offset of each drone from the centre carrier
+  drones:
+    - { pattern: color_bars,    offset_mhz: -9.0, level_db: 0 }    # ~5760 MHz, near target
+    - { pattern: color_bars100, offset_mhz:  9.0, level_db: -6 }   # ~5778 MHz, weaker/farther
+  hold_s: 0              # 0 = hold until stopped

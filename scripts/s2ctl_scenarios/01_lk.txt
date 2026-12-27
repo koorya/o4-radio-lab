@@ -1,0 +1,6 @@
+agent 0
+reset
+brload /vendor/modem_firmware/sparrow2/bootarea.img
+lk
+con help
+dump 0x61100000 0x16000 /data/local/tmp/o4ntsc/lk.bin

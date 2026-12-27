@@ -1,0 +1,1 @@
+SECTIONS{ .v 0:{LONG(0x20080000) LONG(_start+1)} .text 0x100:{KEEP(*(.text._start)) *(.text*) *(.rodata*)} .bss 0x20000000(NOLOAD):{ __bss_start = . ; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = . ; } }

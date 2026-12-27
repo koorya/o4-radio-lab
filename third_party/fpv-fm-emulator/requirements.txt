@@ -1,0 +1,10 @@
+# Core (DSP + CLI + tests) — runs offline, without hardware
+numpy>=1.24
+PyYAML>=6.0
+
+# GUI
+PySide6-Essentials>=6.5
+
+# Tests (dev)
+pytest>=7.0
+pyserial>=3.5

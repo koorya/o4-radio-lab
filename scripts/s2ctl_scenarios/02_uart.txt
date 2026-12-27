@@ -1,0 +1,15 @@
+agent 0
+tty ttyS5 921600
+log 300
+reset
+brload /vendor/modem_firmware/sparrow2/bootarea.img
+log 1500
+fb
+send 
+log 500
+send help
+log 800
+fbcmd getvar:version
+fbcmd getvar:all
+fbcmd oem help
+log 500

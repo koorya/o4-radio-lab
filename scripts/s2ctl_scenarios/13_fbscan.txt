@@ -1,0 +1,8 @@
+agent 0
+reset
+brload /vendor/modem_firmware/sparrow2/bootarea.img
+fb
+fbcmd getvar:all
+fbcmd oem help
+fbcmd oem
+fbcmd help

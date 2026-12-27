@@ -1,0 +1,6 @@
+#!/bin/bash
+# o4freq — обёртка: запускает o4freq.py python'ом из venv openO4.
+# OPENO4_DIR — каталог openO4 (по умолчанию — вендоренный ../../third_party/openO4).
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OPENO4_DIR="${OPENO4_DIR:-$HERE/../../third_party/openO4}"
+exec "$OPENO4_DIR/.venv/bin/python" "$HERE/o4freq.py" "$@"
