@@ -40,7 +40,7 @@ cd o4-radio-lab
 (cd third_party/openO4 && python3 -m venv .venv && \
  SP=$(ls -d .venv/lib/python*/site-packages) && \
  printf '%s\n%s\n' "$PWD" "$PWD/../pyusb" > "$SP/o4_vendor.pth" && \
- printf '#!/bin/sh\n"$(dirname "$0")/python" -c "import sys; from openo4.cli import main; sys.exit(main())"\n' > .venv/bin/openo4 && \
+ printf '#!/bin/sh\nexec "$(dirname "$0")/python" -m openo4.cli "$@"\n' > .venv/bin/openo4 && \
  chmod +x .venv/bin/openo4 && .venv/bin/python -c "import openo4.duml, usb; print('venv ok')")
 
 # 1. root-ADB in RAM
