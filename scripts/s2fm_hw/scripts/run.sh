@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh NAME : reset, staging of images, AP start with the hook, tuning to R5, extension module log
-A="adb -s 123456789ABCDEF"; N=$1; W=$(cd "$(dirname "$0")/.." && pwd); O=$W/out
+A="adb -s 123456789ABCDEF"; N=$1; W=$(cd "$(dirname "$0")/.." && pwd); O=$W/out; mkdir -p "$O"
 exec > >(tee $O/run_$N.txt) 2>&1
 (cd $W/../s2door && python3 -I doordrv.py raw reset >/dev/null); sleep 1
 cd $W/../s2hook/live
