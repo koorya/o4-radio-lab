@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """install_hook.py -- live install of the 29696 AP hook through the LK copy door.
 Steps: fresh keyless LK -> route ap=0x57 -> stage hook@0x58000 -> stage ap.img (slot patched)
-       -> route dsp=0x06 -> trigger flash hook.img as dsp -> capture ttyS5."""
+       -> route dsp=0x06 -> trigger flash hook.img as dsp -> capture ttyS5.
+HOOK_IMG overrides the extension module image (default: img/hook.img; the camera kit uses its own)."""
 import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOOR = os.path.abspath(os.path.join(HERE, "..", "..", "s2door"))
@@ -71,7 +72,7 @@ def main():
         assert wr(0x6110bca4, "21575757")      # ap: 0x06 -> 0x57 (no jump after layout)
         rd(0x6110bca4, 12, "inst_route")
     if want("hook"):
-        flash(os.path.join(IMG, "hook.img"), "modem-sparrow-dsp", 300)
+        flash(os.environ.get("HOOK_IMG", os.path.join(IMG, "hook.img")), "modem-sparrow-dsp", 300)
         rd(0x58000, 32, "inst_hookchk")
     if want("ap"):
         flash(os.path.join(IMG, "ap.img"), "modem-sparrow-ap", 400)

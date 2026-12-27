@@ -3,8 +3,9 @@
 An open community procedure for the DJI O4 Lite radio module (Sparrow2, firmware 01.00.04.00 / build
 29696): for the duration of a bench session the module is put into the manufacturer's standard service
 modes, the encryption keys are taken from its own RAM, a test build with an extension module is
-assembled from the stock images, and the module transmits FM NTSC-M 525i with a test card (see
-"Picture") on channel R5.
+assembled from the stock images, and the module transmits FM NTSC-M 525i on channel R5 — either a
+static test card (see "Picture") or, with the v6 extension module, live color video from the module's
+own camera (see "Live camera video").
 
 The approach is known in the FPV/DJI modding community and builds on public projects (MIT):
 [openO4](https://github.com/oxyp1e/openO4) — temporary RAM root-ADB and DUML transport,
@@ -19,7 +20,7 @@ slot. Nothing is written to flash.
 Everything done on the module lives only in the radio's RAM: a reboot or power cycle returns the stock
 state. Details (memory maps, registers, TXDFE descriptor and IM\*H formats, FM standard) are not
 repeated here — see [reference/](reference/). Commands are run from the kit root; the folder layout
-mirrors the working one (`s2fm_hw/`, `s2hook/live/`, `s2door/`, `s2decrypt/`, `tools/`, …), so the
+mirrors the working one (`s2fm_hw/`, `s2cam/`, `s2hook/live/`, `s2door/`, `s2decrypt/`, `tools/`, …), so the
 relative paths inside `run.sh`/`install_hook.py` match. Paths inside the kit are relative; environment
 variables and differences from the original working kit are in [scripts/README.md](scripts/README.md).
 The scripts come from the project's working kit. Checksums of the key artifacts are in
@@ -29,11 +30,12 @@ The scripts come from the project's working kit. Checksums of the key artifacts 
 
 ![Test card "HELLO O4 ANALOG"](reference/hello-o4-analog.png)
 
-This version transmits a **still** (static) test card: the same black-and-white 525-line frame (in the
-FM variant — interlaced 525i fields, 240 picture lines) is repeated continuously; there is no
-video/camera.
+The static version transmits a **still** (static) test card: the same black-and-white 525-line frame
+(in the FM variant — interlaced 525i fields, 240 picture lines) is repeated continuously; there is no
+video/camera. The live camera mode (color NTSC, extension module v6) is described in "Live camera
+video" below and in [reference/08-camera.md](reference/08-camera.md).
 
-How the picture gets into the radio path:
+How the static picture gets into the radio path:
 
 1. `scripts/s2fm_hw/card.h` — the card itself: 240 lines of 489 samples each, RLE-compressed
    (`card_rle`), levels in `card_pal` (sync, blanking, 14 gray steps).
@@ -122,7 +124,8 @@ The images are built from the **decrypted stock partitions of your own unit**. I
 
 > **Short path (unit on build 29696, picture and parameters unchanged).** Ready-made images are
 > already in the kit: `scripts/s2hook/live/img/{ap,cp,dsp,l1c,scp}.img` and `img/hook.img` (FM
-> extension module `hook_fm_card`), `scripts/s2fm_hw/hook_fm_card.bin`. `run.sh` rebuilds nothing —
+> extension module `hook_fm_card`), `scripts/s2fm_hw/hook_fm_card.bin`. The live camera mode has its
+> own ready images: `scripts/s2cam/img/hook.img` and `hook_noivopts.img`. `run.sh` rebuilds nothing —
 > it only stages these files. So steps 4–5 can be skipped and you can go straight to step 6. Steps
 > 4–5 are needed if the unit is of another build, if the picture/parameters are changed
 > (`mk_hook.sh`), or if the images are rebuilt from your own KEK/payloads.
@@ -272,9 +275,40 @@ full stock guarantee, reboot the module.
   `cat /sys/bus/usb/devices/2-1/idProduct`. USB device numbers on the module's bus shift on every
   radio restart.
 
+## Live camera video: color NTSC (extension module v6)
+
+The kit also transmits the **module's own camera** live as color NTSC-M 525i on the same R5
+(5806.5 MHz). The camera ring in the module's RAM (`dji_camera3`, NV12) is read by the pusher
+`s2bulk_v6` and sent over USB bulk `usb0bulk10` to the v6 extension module (`hook_bulk_v6`), which
+generates color NTSC with burst and 3.579545 MHz subcarrier: luma 404×240 (6 bit), chroma 101×120
+(U/V 8 bit), 29.97 frames/s, 1798 packets/s (2.98 MB/s). On an analog TV the picture is live and
+color `[verified]`.
+
+The camera mode uses its own hook image (`scripts/s2cam/img/hook.img`); the static images stay as
+they are. It is installed the same way as the static hook (same LK service path, nothing written to
+flash) and needs the same bench state as §2–3 plus the module camera running. From the kit root:
+
+```
+scripts/s2cam/flash_and_run.sh          # v6 hook + R5 + pusher, color camera
+scripts/s2cam/stat.sh NAME              # counters and verdict, exit 0 = TOTAL: within limits
+```
+
+Modes: `--mode color` (default), `--mode bars` (75 % color bars, no camera needed), `--mode gray`
+(grayscale O4S1), `--mode none` (hook only); `--no-flash`, `--noivopts`; environment `SAT` (default
+1.1), `DEPTH`, `TGT`, `NEED`, `LEVEL`. Stop: `adb -s 123456789ABCDEF shell 'kill $(pidof s2bulk)'`.
+
+Check (`stat.sh NAME`): `L/tight` increment 0, clocks per slot average ~196 k / max < 600 k of 624 k,
+29.97 frames/s, 1798 packets/s, format 2, 60 groups, `bad/fix/err/skip/hole/late` 0, field phase
+~14 500 µs, `smin` ~800 µs; pusher `cpu` 14.8 ms/frame.
+
+Details — protocol O4S2, buffers, color signal and limits — in [reference/08-camera.md](reference/08-camera.md);
+the kit and checklist — in [scripts/s2cam/README.md](scripts/s2cam/README.md).
+
 ## Not verified
 
 - The `mk_hook.sh` variants from §8 — model only.
+- Live camera: runs longer than 10 minutes; one camera stall of ~4.4 s in a 10-minute run was not
+  explained (the pusher resynchronised and continued; it did not repeat).
 - DMA burst tail: it does not end during a run.
 - Transmitter bandwidth beyond ±3.5 MHz from the carrier; the ±1024 wraparound point relative to the
   interpolator.
