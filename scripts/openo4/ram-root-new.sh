@@ -6,7 +6,7 @@ set -euo pipefail
 
 SELF="$(cd "$(dirname "$0")" && pwd)"
 OPENO4="${OPENO4:-$SELF/../../third_party/openO4/.venv/bin/openo4}"
-SERVICE="${SERVICE:-dji-goggles@O4-9BTKMB2001015A.service}"
+SERVICE="${SERVICE:-}"
 USBADB="rndis,mass_storage,bulk,acm,adb"
 
 say() { printf '\033[1;32m[ram-root]\033[0m %s\n' "$*"; }
@@ -14,8 +14,8 @@ err() { printf '\033[1;31m[ram-root]\033[0m %s\n' "$*" >&2; }
 
 [ -x "$OPENO4" ] || { err "openo4 не найден: $OPENO4 (задайте переменную OPENO4=...)"; exit 1; }
 
-# 1. освободить USB: ваш сервис очков держит RNDIS/bulk-интерфейсы модуля
-if systemctl list-unit-files "$SERVICE" >/dev/null 2>&1; then
+# 1. освободить USB (если задан SERVICE — остановить и временно замаскировать сервис на хосте)
+if [ -n "$SERVICE" ] && systemctl list-unit-files "$SERVICE" >/dev/null 2>&1; then
     say "останавливаю и временно маскирую $SERVICE ..."
     sudo systemctl stop "$SERVICE"   || true
     sudo systemctl mask "$SERVICE"   || true

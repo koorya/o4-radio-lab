@@ -18,9 +18,9 @@ TXDFE, интерфейсы, прошивку/образы и сигнал NTSC 
 | [02-memory.md](02-memory.md) | Карта адресных пространств и буферов: AP/LK/CP/SCP/L1C/L1C2/DSP, RAM LK, банк DMA/SHARERAM, DTCM L1C, буферы AP-модуля расширения. |
 | [03-registers.md](03-registers.md) | Карты регистров блоков TX: TXDFE, AFE TX, RFIC0/RFIC1 (SPI, PLL, enable), FEM/GPIO, TP, TXBRP, NCO/AMT-структура, CTL. |
 | [04-descriptors-txdfe.md](04-descriptors-txdfe.md) | 144-Б дескриптор TXDFE (слова, диалекты, частота выборки), кольцо и стаб, DMA-протокол, тайминги AP-задачи. |
-| [05-interfaces.md](05-interfaces.md) | DUML/TM (0x503, 0x602/0x603 и др.), сервисный fastboot LK и загрузка IM\*H, SPI к RFIC, ttyS5, AP-модуль расширения и стаб L1C, наблюдение HackRF. |
+| [05-interfaces.md](05-interfaces.md) | DUML/TM (0x503, 0x602/0x603 и др.), сервисный fastboot LK и загрузка IM\*H, SPI к RFIC, ttyS5, AP-модуль расширения и стаб L1C. |
 | [06-firmware.md](06-firmware.md) | Раскладка прошивки, формат IM\*H v2, шифрование образов и KEK, статика AP/LK/L1C, процедура получения своих plaintext-образов. |
-| [07-ntsc.md](07-ntsc.md) | Стандарт ЧМ-видео 5,8 ГГц и NTSC-M 525i, картинка, генератор и таблицы, алгоритм модуля расширения, измерения в эфире, АМ-вариант. |
+| [07-ntsc.md](07-ntsc.md) | Стандарт ЧМ-видео 5,8 ГГц и NTSC-M 525i, картинка, генератор и таблицы, алгоритм модуля расширения, АМ-вариант. |
 
 ## Пометки статуса
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ram-root-off.sh — откат ram-root.sh без перезагрузки модуля:
-# вернуть штатную USB-композицию (без adb) и поднять сервис очков обратно.
+# вернуть штатную USB-композицию (без adb) и поднять сервис на хосте (если задан SERVICE).
 # (Перезагрузка/переподключение модуля делает то же само собой.)
 set -euo pipefail
 
 SELF="$(cd "$(dirname "$0")" && pwd)"
 OPENO4="${OPENO4:-$SELF/../../third_party/openO4/.venv/bin/openo4}"
-SERVICE="${SERVICE:-dji-goggles@O4-9BTKMBD00100LV.service}"
+SERVICE="${SERVICE:-}"
 USBNOADB="rndis,mass_storage,bulk,acm"
 
 say() { printf '\033[1;34m[ram-root-off]\033[0m %s\n' "$*"; }
@@ -28,8 +28,8 @@ fi
 # 2. глушим хостовый adb, чтобы не держал устройство
 adb kill-server 2>/dev/null || true
 
-# 3. размаскировать и запустить сервис очков
-if systemctl list-unit-files "$SERVICE" >/dev/null 2>&1; then
+# 3. если задан SERVICE — размаскировать и запустить
+if [ -n "$SERVICE" ] && systemctl list-unit-files "$SERVICE" >/dev/null 2>&1; then
     say "размаскирую и запускаю $SERVICE ..."
     sudo systemctl unmask "$SERVICE" || true
     sleep 3   # дать модулю переподключиться

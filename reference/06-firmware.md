@@ -319,8 +319,7 @@ vtable; хвост L1C2 `0x73060100..0x73068EFC` — seg1→bllk таблица 
 - `re/work/s2tx/REPORT.md` — статика TXDFE-кластера L1C/L1C2 29696↔G3, селектор, планировщик, veneer'ы.
 - `re/work/txpath29696/REPORT.md` — один RFIC, DTCM path/FEM-таблицы, отличия от G3.
 - `re/work/s2tbrp/REPORT.md` — TXBRP0, «обычный» режим vs DMA.
-- `re/work/newmod/REPORT.md`, `re/work/hackrf/REPORT.md` — build 29696, раскладка при старте радио,
-  отличие build 2025-05.
+- `re/work/newmod/REPORT.md` — build 29696, раскладка при старте радио, отличие build 2025-05.
 - `re/work/s2mode2/REPORT.md` — верификатор `0x6110b050`, таблица KEK, eFuse bit25.
 - Код: `imah.py`, `unwrap.py`, `door.py`, `stage_read.py`, `build_imgs.py`, `install_hook.py`, `s2ctl.c`.
 

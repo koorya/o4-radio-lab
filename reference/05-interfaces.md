@@ -2,7 +2,7 @@
 
 Как устроены и как использовать каналы доступа к радиомодулю: диагностический туннель DUML/TM
 (AMT-несущая, запись в RAM радио), fastboot-режим LK и сервисный тракт загрузки образов, SPI к RFIC,
-лог-UART `ttyS5`, AP-/L1C-модули расширения и приём в эфире HackRF. Карта памяти — в
+лог-UART `ttyS5`, AP-/L1C-модули расширения. Карта памяти — в
 [02-memory.md](02-memory.md), карты регистров (TXDFE, RFIC, AFE, FEM/GPIO, TP, TXBRP, NCO/AMT) — в
 [03-registers.md](03-registers.md), дескриптор и DMA-подача I/Q — в [04-descriptors-txdfe.md](04-descriptors-txdfe.md),
 прошивка и статика образов — в [06-firmware.md](06-firmware.md), сам NTSC и генератор — в [07-ntsc.md](07-ntsc.md).
@@ -307,32 +307,6 @@ RFIC адресуется через индексируемую таблицу �
 
 ---
 
-## 7. Наблюдение в эфире (HackRF)
-
-Приём и декод излучения — HackRF One на хосте (приём 5,8 ГГц проверен по FM и Wi-Fi). Очки Goggles 3 —
-штатный приёмник системы — вне доступа; весь контроль идёт через HackRF.
-
-- **Настройка захвата:** `LO = канал + 2,5 МГц` (для R5 5806 → `LO 5808,5 МГц`), 20 Мвыб/с,
-  `hackrf_transfer -l 24 -g 30 -a 1` (LNA 24, VGA 30, amp 1). На больших усилениях 5,8 ГГц перегружает
-  ambient Wi-Fi — для узких измерений брать эти значения. Несущая AMT видна как узкий тон на смещении
-  несущей от LO. [проверено]
-- **`am_ntsc_monitor.py <iq> --fs 20e6`** — слепой монитор AM-NTSC: по огибающей выдаёт вердикт
-  `AM-NTSC` / `CARRIER ONLY` / `NO SIGNAL`, меряет строку (~15 734/15 736 Гц), поле (~60 Гц) и несущую
-  (смещение от LO, дБ над медианой). `--selftest` — PASS (VSB+несущая → AM-NTSC, тон → CARRIER ONLY,
-  шум → NO SIGNAL). [проверено]
-- **`analyze_card.py <iq> <out> [workers]`** — полный слепой ЧМ-декодер карты (LO 5808,5, 20 Мвыб/с,
-  несущая `−2,0 МГц`): два прохода — импульсы/уровни/поля/сетка времени, затем композит на сетке
-  передатчика, средний кадр и остаток (свёртка по 1 мс — стыки слотов, по 125 мкс — помеха 8 кГц).
-  Меряет размах sync→белое, глубину sync, строку/поле/кадр (Гц), корреляцию кадра с эталоном, джиттер,
-  уход ppm к HackRF, полосу. Эталон карты — `card.h`/`gen_fm.py`. [проверено]
-- **Контролируемые величины:** размах sync→белое (~5,0 МГц), строка 15 737,7 Гц, поле 59,953 Гц,
-  кадр 29,977 Гц, корреляция кадра ≥ 0,9, полоса 99 % мощности в ~6 МГц, уход +1,2 ppm к HackRF (в
-  `s2fm_prep` для тона 15,36 — −1,2 ppm; знак в отчётах не унифицирован, см.
-  [04-descriptors-txdfe.md](04-descriptors-txdfe.md), §3).
-  Подробности сигнала — в [07-ntsc.md](07-ntsc.md). [проверено]
-
----
-
 ## Источники
 
 - `re/work/newmod/REPORT.md` — карта TM-id (LE u16), AMT enter/tune, подрежимы 1/2/3/7/0/6/8, cfg4,
@@ -349,12 +323,10 @@ RFIC адресуется через индексируемую таблицу �
 - `re/work/s2kek/REPORT.md`, `re/work/s2ram/REPORT.md` — сервисный тракт LK, mode 0/mode 2, `stage_read.py`.
 - `re/work/txpath29696/REPORT.md` — SPI через `0x2000284c`, триггеры, enable ВЧ `0x1336c`.
 - `re/work/s2hook/REPORT_LIVE.md` — AP-модуль расширения и L1C-стаб живьём, вход в LK (`agent 0`), `ttyS5`-маркеры.
-- `re/work/hackrf/REPORT.md`, `re/work/s2fm_hw/REPORT.md` — HackRF (LO/усиление), декодеры
-  `am_ntsc_monitor.py`/`analyze_card.py`, измеряемые величины.
 - `notes/openo4-root.md`, `notes/adb.md`, `notes/status.md`, `notes/AGENTS.md` — транспорт DUML,
   ограничения SELinux, `o4shell.py`, протокол `0x503`.
 - Код: `door.py`, `imah.py`, `unwrap.py`, `parsecap.py`, `stage_read.py`, `install_hook.py`,
-  `o4freq.py`, `o4shell.py`, `s2ctl.c`, `tm.py`, `ram-root-new.sh`, `analyze_card.py`.
+  `o4freq.py`, `o4shell.py`, `s2ctl.c`, `tm.py`, `ram-root-new.sh`.
 
 Смежные разделы: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
 [03-registers.md](03-registers.md), [04-descriptors-txdfe.md](04-descriptors-txdfe.md),

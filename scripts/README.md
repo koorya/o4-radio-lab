@@ -1,7 +1,7 @@
 # Рабочий комплект скриптов `scripts/`
 
 Самодостаточный набор для стенда: установка ЧМ-модуля расширения в радиомодуль DJI O4 Lite, выдача
-синтетического NTSC-M в эфир и захват/анализ результата. Раскладка зеркалит рабочие папки
+синтетического NTSC-M в эфир и снятие лога модуля расширения. Раскладка зеркалит рабочие папки
 проекта. Все пути внутри комплекта — относительные (от расположения файла); референсные `KEK.bin` и
 plain-пейлоады приложены (см. [Состав: что есть и чего нет](#состав-что-есть-и-чего-нет)).
 
@@ -14,22 +14,21 @@ plain-пейлоады приложены (см. [Состав: что есть 
 | `s2ctl_scenarios/` | Сценарии для `s2ctl` (LK-дамп, UART/бод-скан, fbscan) и `run.sh SCRIPT [keep]` — прогон сценария с возвратом в сток. |
 | `s2decrypt/` | Офлайн-расшифровка контейнеров IM\*H: `unwrap.py` (нужен `KEK.bin`, см. ниже). |
 | `s2door/` | Хостовый драйвер сервисного тракта загрузки LK: `doordrv.py` (adb + `s2ctl fbcap`), генератор образов `door.py`, разбор IM\*H `imah.py`, парсер лога `parsecap.py`, дамп/скан LK (`lkdump.py`, `stage_read.py`, `blscan.py`) и утилиты (`dis.py`, `xref.py`). |
-| `s2fm_hw/` | ЧМ-модуль расширения для железа: генератор таблиц `scripts/gen_fm.py`, сборка `scripts/mk_hook.sh`, захват/анализ (`cap.sh`, `level.sh`, `analyze_card.py`, `spectrum.py`, `events.py`, `times.py`, `p125.py`), оркестровка `scripts/run.sh`. Исходники модуля и `refs/`. |
+| `s2fm_hw/` | ЧМ-модуль расширения для железа: генератор таблиц `scripts/gen_fm.py`, сборка `scripts/mk_hook.sh`, лог модуля (`cap.sh`), оркестровка `scripts/run.sh`. Исходники модуля и `refs/`. |
 | `s2hook/live/` | Установка на модуль: `install_hook.py` (стейджинг через сервисный тракт LK), `build_imgs.py` (сборка образов этапов), готовые образы `img/` (`ap/cp/dsp/l1c/scp.img`, `hook.img`). |
 | `s2hook/refs/` | `door.py` — построение IM\*H-образов для `build_imgs.py` и `mk_hook.sh`. |
-| `s2fm_spec/` | Численная и QEMU-модель ЧМ (офлайн): `gen_fm.py`, `fm_core/`, `emu/`, `tx_passband.py`, `extra.py`. |
-| `tools/` | DUML через openO4 (вендоренный — в `../third_party/openO4`): обёртка `o4freq`/`o4freq.py` (несущая/частота), `o4shell.py` (команда на модуле), `tm.py`. HackRF: `hackrf_waterfall.py`, `hackrf_shared_cap.sh`, мониторы/генераторы `am_ntsc_monitor.py`, `ntsc_iq.py`. |
+| `s2fm_spec/` | Численная и QEMU-модель ЧМ (офлайн): `gen_fm.py`, `fm_core/`, `emu/`, `extra.py`. |
+| `tools/` | DUML через openO4 (вендоренный — в `../third_party/openO4`): обёртка `o4freq`/`o4freq.py` (несущая/частота), `o4shell.py` (команда на модуле), `tm.py`; генератор `ntsc_iq.py`. |
 
 Ключевые управляющие файлы: `s2hook/live/install_hook.py`, `s2hook/live/build_imgs.py`,
 `s2fm_hw/scripts/mk_hook.sh`, `s2fm_hw/scripts/run.sh`, `s2fm_hw/scripts/cap.sh`,
-`s2fm_hw/scripts/analyze_card.py`, `s2door/doordrv.py`, `s2decrypt/unwrap.py`.
+`s2door/doordrv.py`, `s2decrypt/unwrap.py`.
 
 ## Требования хоста
 
 - `adb` (platform-tools); модуль доступен как `123456789ABCDEF`.
 - `arm-none-eabi-gcc`, `-objcopy`, `-size`, `-nm` — для `mk_hook.sh`.
-- `python3` + `numpy`, `scipy`, `Pillow` — для анализа захватов и моделей (`Pillow` — `analyze_card.py`, сохранение PNG).
-- HackRF CLI: `hackrf_transfer` (захват), `hackrf_waterfall.py` (живой водопад).
+- `python3` + `numpy`, `scipy`, `Pillow` — для моделей и генерации (`gen_fm.py`, сохранение PNG).
 - openO4 с venv (`pyusb`) — для DUML-транспорта `o4freq`/`o4shell`: исходник в `../third_party/openO4`,
   `pyusb` в `../third_party/pyusb`, сборка venv офлайн — `../third_party/README.md`.
 - Сторонние модули (openO4, OpenDJI, fpv-fm-emulator, pyusb) и ссылки на их оригиналы на GitHub —
@@ -58,12 +57,10 @@ plain-пейлоады приложены (см. [Состав: что есть 
 4. **mk_hook.sh.** `cd s2fm_hw && scripts/mk_hook.sh [ключи gen_fm.py]` — пересобирает таблицы →
    `hook_fm_card.c` → `.elf`/`.bin` и **перезаписывает** `s2hook/live/img/hook.img` рабочим ЧМ-модулем.
    Порядок обязателен: сначала `build_imgs.py`, затем `mk_hook.sh` (иначе в `hook.img` останется AP-заглушка).
-5. **run.sh.** `s2fm_hw/scripts/run.sh NAME SAMPLES` — reset, стейджинг готовых `img/*.img` через `install_hook.py`,
-   старт AP с модулем расширения, настройка на R5 (`tools/o4freq`), затем захват (`cap.sh`).
-6. **Захват/анализ.** `s2fm_hw/scripts/cap.sh NAME SAMPLES [LO_HZ]` — захват HackRF + лог модуля расширения;
-   `s2fm_hw/scripts/level.sh` — уровень/шум по времени; `python3 -I s2fm_hw/scripts/analyze_card.py IQ OUT`
-   — слепой ЧМ-декод захвата. Если рядом крутится `hackrf_waterfall.py`, скрипты сами приостанавливают
-   его на время захвата (STOP/CONT).
+5. **run.sh.** `s2fm_hw/scripts/run.sh NAME` — reset, стейджинг готовых `img/*.img` через `install_hook.py`,
+   старт AP с модулем расширения, настройка на R5 (`tools/o4freq`), затем лог модуля (`cap.sh`).
+6. **Лог модуля.** `s2fm_hw/scripts/cap.sh NAME` — 3 с лога модуля расширения (`out/cap_NAME.bin`,
+   строки `O4FM`).
 7. **Возврат в сток.** `s2ctl_scenarios/run.sh <сценарий>` без `keep` возвращает штатное радио;
    `openo4/ram-root-off.sh` снимает root-ADB.
 
@@ -76,8 +73,6 @@ plain-пейлоады приложены (см. [Состав: что есть 
 - `OPENO4_DIR` — каталог openO4 (по умолчанию `third_party/openO4` относительно файла):
   используется `tools/o4freq` (venv-python), `tools/o4freq.py`/`tools/o4shell.py` (`sys.path`) и
   `openo4/ram-root-*.sh` (`$OPENO4_DIR/.venv/bin/openo4`).
-- `WF_PID` — pid внешнего `hackrf_waterfall.py` для `cap.sh`/`level.sh`; если не задан — автопоиск
-  `pgrep -f hackrf_waterfall.py`; если демон не запущен, HackRF и так свободен.
 - `LINES_N` — сколько строк лога `O4FM` показать в `cap.sh` (по умолчанию 12).
 - Модуль: серийник `123456789ABCDEF`, рабочий каталог на устройстве `/data/local/tmp/o4ntsc`
   (`s2door/doordrv.py`). `s2door/live/` создаётся автоматически при импорте `doordrv`.
@@ -85,20 +80,20 @@ plain-пейлоады приложены (см. [Состав: что есть 
 ## Отличия от рабочих оригиналов
 
 Таблица ниже — отличия рабочего комплекта от исходных рабочих папок проекта (`~/projects/...`).
-Файлы этого репозитория побайтно совпадают с рабочим комплектом (кроме переписанных README).
-Правки минимальные — только пути/зависимости/безопасность, алгоритмы не менялись.
+Публичный комплект: `cap.sh` — снятие лога модуля; `run.sh` без аргумента захвата;
+`ram-root-new.sh`/`ram-root-off.sh` не привязаны к конкретному сервису хоста (`SERVICE` — только если
+задан явно).
 
 | Файл | Что изменено |
 |---|---|
 | `s2hook/live/install_hook.py` | `DOOR` — `~/projects/.../s2door` → относительный `../../s2door`. |
 | `s2hook/live/build_imgs.py` | `P` (plain-пейлоады) → `../../s2decrypt/out/plain`; поправлен docstring. |
-| `s2fm_hw/scripts/run.sh` | запуск `o4freq` → `"$W/../tools/o4freq"` (вместо `cd ~/projects/o4-ntsc`). |
+| `s2fm_hw/scripts/run.sh` | запуск `o4freq` → `"$W/../tools/o4freq"` (вместо `cd ~/projects/o4-ntsc`); вызывает `cap.sh $N`. |
 | `s2fm_hw/scripts/mk_hook.sh` | добавлен `mkdir -p out` (каталог модели создаётся сам). |
-| `s2fm_hw/scripts/cap.sh` | жёсткий pid `3620559` → `WF_PID`/автопоиск с проверкой `kill -0`; `mkdir -p out`. |
-| `s2fm_hw/scripts/level.sh` | то же безопасное обращение с pid водопада; `mkdir -p out`. |
+| `s2fm_hw/scripts/cap.sh` | снятие лога модуля расширения (ttyS5). |
 | `tools/o4freq` | обёртка через `OPENO4_DIR` (default — `../../third_party/openO4`) и `o4freq.py` рядом. |
 | `tools/o4freq.py`, `tools/o4shell.py` | `sys.path` → `OPENO4_DIR` (default — `../../third_party/openO4`). |
-| `openo4/ram-root-new.sh`, `ram-root-off.sh` | `OPENO4` по умолчанию → `$SELF/../../third_party/openO4/.venv/bin/openo4`. |
+| `openo4/ram-root-new.sh`, `ram-root-off.sh` | `OPENO4` по умолчанию → `$SELF/../../third_party/openO4/.venv/bin/openo4`; `SERVICE` по умолчанию пуст. |
 | `s2fm_hw/hook_fm_card.bin` | возвращён в комплект готовый бинарь модуля (md5 `de10a8ff512afd09d0577823c2ded0f2`); `img/hook.img` — его образ. |
 | `s2fm_spec/fm_core/check.py` | жёсткий путь `H=...` → каталог `s2fm_spec/` относительно файла. |
 | `s2door/doordrv.py` | при импорте создаётся `s2door/live/` (`os.makedirs(..., exist_ok=True)`). |
@@ -113,8 +108,8 @@ plain-пейлоады приложены (см. [Состав: что есть 
   (md5 `de10a8ff512afd09d0577823c2ded0f2`), `s2hook/live/img/hook.img`
   (md5 `60170a5228fe1a8a98253a23c783ee2a`); таблицы `fm_tab_850.h`
   и `hook_fm_card.c` совпадают с оригиналами.
-- `build_imgs.py` воспроизводит `ap/cp/dsp/l1c/scp.img` бит-в-бит (проверено на временно
-  подставленных пейлоадах; сами пейлоады и KEK в комплект не клались).
+- `build_imgs.py` воспроизводит `ap/cp/dsp/l1c/scp.img` бит-в-бит; референсные пейлоады и KEK
+  в комплекте (см. «Состав: что есть и чего нет»).
 - Все шесть образов в `s2hook/live/img/` и `s2fm_hw/hook_fm_card.bin` совпадают с рабочими
   оригиналами. Контрольные суммы артефактов комплекта:
 
@@ -136,9 +131,9 @@ plain-пейлоады приложены (см. [Состав: что есть 
 ## Требует железа
 
 Стейджинг через сервисный тракт LK (`install_hook.py`, `run.sh`), настройка несущей
-(`o4freq`/`o4shell`), захваты HackRF (`cap.sh`, `level.sh`, `analyze_card.py`), работа `s2ctl` на
-модуле. Снятие KEK своего юнита (п. 4.1 README) нужно для другого юнита или другой сборки; с
-референсным `KEK.bin` шаги 4.2–4.3 идут офлайн.
+(`o4freq`/`o4shell`), снятие лога модуля (`cap.sh`), работа `s2ctl` на модуле. Снятие KEK своего
+юнита (п. 4.1 README) нужно для другого юнита или другой сборки; с референсным `KEK.bin` шаги
+4.2–4.3 идут офлайн.
 
 ## Состав: что есть и чего нет
 
