@@ -40,10 +40,10 @@ void _start(void){
   chk("first",1,0,0);chk("middle",0,0,0);chk("last",0,1,0);chk("tail",0,1,1);
   chk("whole",1,1,0);chk("whole tail",1,1,1);
   puts_("cnt/tails/active ");hex(c->cnt);hex(c->tails);hex(c->active);puts_("\n");
-  // включение посреди посылки не должно действовать
+  // enabling in the middle of a burst must have no effect
   static u32 a[36]; c->mode=0; build(1,0,0,0,a); slot_stub(a,0); c->mode=2; build(0,0,0,0,a); slot_stub(a,0);
   puts_("armed mid-burst, w8/w9: ");hex(a[8]);hex(a[9]);puts_("\n");
-  // перебор позиций кадра NTSC
+  // sweep over NTSC frame positions
   c->mode=2; c->base=0; c->period=256256; c->pos=0; build(1,0,0,0,a); slot_stub(a,0); u32 mx=0,odd=0;
   for(int i=1;i<1001;i++){ if(c->pos&1)odd++; if(c->pos>mx)mx=c->pos; build(0,0,0,0,a); slot_stub(a,0);}
   puts_("ntsc 1001 slots: pos ");hex(c->pos);puts_("max ");hex(mx);puts_("odd ");hex(odd);puts_("\n");

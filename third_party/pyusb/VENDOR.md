@@ -1,11 +1,11 @@
-# pyusb — вендоренный пакет
+# pyusb — vendored package
 
-- **Оригинал:** https://github.com/pyusb/pyusb (PyPI `pyusb` 1.3.1)
-- **Лицензия:** BSD-3-Clause (`LICENSE`).
-- **Снимок:** пакет `usb/` (чистый Python, libusb-1.0 через ctypes) из окружения, на котором
-  работал openO4; файл лицензии из `pyusb-1.3.1.dist-info`.
+- **Original:** https://github.com/pyusb/pyusb (PyPI `pyusb` 1.3.1)
+- **License:** BSD-3-Clause (`LICENSE`).
+- **Snapshot:** the `usb/` package (pure Python, libusb-1.0 via ctypes) from the environment on which
+  openO4 ran; the license file from `pyusb-1.3.1.dist-info`.
 
-## Зачем нужен методике
+## Why needed for the methodology
 
-Единственная зависимость `openO4` (`pyproject.toml`: `pyusb>=1.2`): USB-доступ к DUML-интерфейсу
-модуля. Кладётся в `PYTHONPATH`/`site-packages` venv openO4 (см. `../openO4/VENDOR.md`).
+The only dependency of `openO4` (`pyproject.toml`: `pyusb>=1.2`): USB access to the module's DUML interface.
+Placed into the openO4 venv `PYTHONPATH`/`site-packages` (see `../openO4/VENDOR.md`).

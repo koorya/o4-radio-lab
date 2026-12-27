@@ -1,28 +1,28 @@
-# openO4 — вендоренный снимок
+# openO4 — vendored snapshot
 
-- **Оригинал:** https://github.com/oxyp1e/openO4
-- **Коммит:** `46f10acababfeb35eab064341739d5dd57b83692` (2026-12-16)
-- **Лицензия:** MIT (`LICENSE`).
-- **Снимок:** рабочее дерево коммита без `.git`, `.venv`, `__pycache__`, `*.egg-info`.
-- **Локальный вариант (не входит в коммит апстрима):** `ram-root-new.sh`, `ram-root-off.sh`,
-  `ram-root.sh` — добавлены для юнита `O4-9BTKMB2001015A`: root-ADB в RAM через DUML-shell, без
-  записи в `/vendor` (переименование/маскировка сервиса `dji-goggles@<юнит>`, отключение гейта
-  `detect`). Остальные файлы соответствуют коммиту (рабочее дерево апстрима не изменено).
+- **Original:** https://github.com/oxyp1e/openO4
+- **Commit:** `46f10acababfeb35eab064341739d5dd57b83692` (2026-12-16)
+- **License:** MIT (`LICENSE`).
+- **Snapshot:** the commit's working tree without `.git`, `.venv`, `__pycache__`, `*.egg-info`.
+- **Local variant (not part of the upstream commit):** `ram-root-new.sh`, `ram-root-off.sh`,
+  `ram-root.sh` — added for the unit `O4-9BTKMB2001015A`: root-ADB in RAM via the DUML shell, without
+  writing to `/vendor` (renaming/masking the `dji-goggles@<unit>` service, disabling the `detect`
+  gate). The other files correspond to the commit (the upstream working tree is unchanged).
 
-## Зачем нужен методике
+## Why needed for the methodology
 
-- `ram-root-new.sh` / `ram-root-off.sh` — поднять и снять временный root-ADB.
-- `openo4 shell` (DUML-транспорт по USB) — арбитр DUML: через него включается радио
-  (`sysmode_client`) и выполняются команды на модуле.
-- `openo4.duml` импортируют `scripts/tools/o4freq.py` и `scripts/tools/o4shell.py`.
+- `ram-root-new.sh` / `ram-root-off.sh` — bring up and remove the temporary root-ADB.
+- `openo4 shell` (DUML transport over USB) — the DUML arbiter: through it the radio is powered on
+  (`sysmode_client`) and commands are run on the module.
+- `openo4.duml` is imported by `scripts/tools/o4freq.py` and `scripts/tools/o4shell.py`.
 
-Инструмент постоянной установки в `/vendor` (`openo4 install`) в методике **не используется**:
-всё живёт в RAM и снимается перезагрузкой.
+The tool for permanent installation into `/vendor` (`openo4 install`) is **not used** in the methodology:
+everything lives in RAM and is removed by a reboot.
 
-## Окружение (офлайн)
+## Environment (offline)
 
-Вендоренный `pyusb` лежит в `../pyusb` (зависимость openO4). Без сети окружение собирается так
-(проверено на Python 3.13):
+The vendored `pyusb` is in `../pyusb` (an openO4 dependency). Without network the environment is built as follows
+(verified on Python 3.13):
 
 ```
 cd third_party/openO4
@@ -34,6 +34,6 @@ chmod +x .venv/bin/openo4
 .venv/bin/python -c "import openo4.duml, usb; print('ok')"
 ```
 
-(.pth-файл добавляет `openO4` и `pyusb` в `sys.path`; обёртка `.venv/bin/openo4` заменяет
-консольный скрипт из `pyproject.toml`. Venv машинно-зависим — в комплект не кладётся, создаётся на
-хосте.)
+(The .pth file adds `openO4` and `pyusb` to `sys.path`; the wrapper `.venv/bin/openo4` replaces the
+console script from `pyproject.toml`. The venv is machine-dependent — it is not put into the set, it is created on the
+host.)

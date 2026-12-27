@@ -1,279 +1,286 @@
-# O4 Lite: синтетический ЧМ NTSC-M 525i в эфире (стендовая доработка)
+# O4 Lite: synthetic FM NTSC-M 525i over the air (bench modification)
 
-Открытая методика сообщества для радиомодуля DJI O4 Lite (Sparrow2, прошивка 01.00.04.00 / build
-29696): на время стендового сеанса модуль переводится в штатные сервисные режимы производителя,
-ключи шифрования берутся из его же RAM, из стоковых образов собирается тестовая сборка с модулем
-расширения, и модуль выдаёт в эфир ЧМ NTSC-M 525i с испытательной таблицей (см. «Картинка») на
-канале R5.
+An open community procedure for the DJI O4 Lite radio module (Sparrow2, firmware 01.00.04.00 / build
+29696): for the duration of a bench session the module is put into the manufacturer's standard service
+modes, the encryption keys are taken from its own RAM, a test build with an extension module is
+assembled from the stock images, and the module transmits FM NTSC-M 525i with a test card (see
+"Picture") on channel R5.
 
-Подход известен в сообществе FPV/DJI-моддинга и опирается на публичные проекты (MIT):
-[openO4](https://github.com/oxyp1e/openO4) — временный root-ADB в RAM и DUML-транспорт,
-[OpenDJI](https://github.com/LAP87/OpenDJI) — формат IM\*H, карта прошивки и AP-модуль расширения
-для Goggles 3, [fpv-fm-emulator](https://github.com/Zapadenec1982/fpv-fm-emulator) — числа стандарта
-ЧМ-видео 5,8 ГГц; в [reference/04-descriptors-txdfe.md](reference/04-descriptors-txdfe.md) упомянут
-также ранний диалект дескриптора TXDFE из `earlynerd/tinkerglass-mod-fpvos`. Для O4 Lite (build
-29696) применяются те же штатные сервисные пути Sparrow2, что уже описаны сообществом для Goggles 3:
-заводской тест-режим AMT, сервисный fastboot загрузчика LK, отладочный вызов L1C и слот таблицы
-инициализаторов AP. Во флеш ничего не пишется.
+The approach is known in the FPV/DJI modding community and builds on public projects (MIT):
+[openO4](https://github.com/oxyp1e/openO4) — temporary RAM root-ADB and DUML transport,
+[OpenDJI](https://github.com/LAP87/OpenDJI) — the IM\*H format, firmware map and the AP extension
+module for Goggles 3, [fpv-fm-emulator](https://github.com/Zapadenec1982/fpv-fm-emulator) — 5.8 GHz FM
+video numbers; [reference/04-descriptors-txdfe.md](reference/04-descriptors-txdfe.md) also mentions the
+early TXDFE descriptor dialect from `earlynerd/tinkerglass-mod-fpvos`. For O4 Lite (build 29696) the
+same standard Sparrow2 service paths are used that the community already described for Goggles 3: the
+factory AMT test mode, the LK loader's service fastboot, the L1C debug call and the AP init-table
+slot. Nothing is written to flash.
 
-Всё, что делается на модуле, живёт только в RAM радио: перезагрузка или снятие питания возвращают
-сток. Детали (карты памяти, регистры, формат дескриптора TXDFE и IM\*H, стандарт ЧМ) не повторяются
-здесь — ссылки на [reference/](reference/). Команды пишутся от корня комплекта; раскладка папок там
-зеркалит рабочие (`s2fm_hw/`, `s2hook/live/`, `s2door/`, `s2decrypt/`, `tools/`, …), поэтому
-относительные пути внутри `run.sh`/`install_hook.py` совпадают. Пути внутри комплекта относительные;
-переменные окружения и отличия рабочего комплекта от исходных проектов — в
+Everything done on the module lives only in the radio's RAM: a reboot or power cycle returns the stock
+state. Details (memory maps, registers, TXDFE descriptor and IM\*H formats, FM standard) are not
+repeated here — see [reference/](reference/). Commands are run from the kit root; the folder layout
+mirrors the working one (`s2fm_hw/`, `s2hook/live/`, `s2door/`, `s2decrypt/`, `tools/`, …), so the
+relative paths inside `run.sh`/`install_hook.py` match. Paths inside the kit are relative; environment
+variables and differences from the original working kit are in [scripts/README.md](scripts/README.md).
+The scripts come from the project's working kit. Checksums of the key artifacts are in
 [scripts/README.md](scripts/README.md).
-Скрипты — из рабочего комплекта проекта. Контрольные суммы ключевых артефактов — в
-[scripts/README.md](scripts/README.md).
 
-## Картинка
+## Picture
 
-![Испытательная таблица «HELLO O4 ANALOG»](reference/hello-o4-analog.png)
+![Test card "HELLO O4 ANALOG"](reference/hello-o4-analog.png)
 
-В этой версии передаётся **неподвижная** (статическая) испытательная таблица: один и тот же
-чёрно-белый кадр 525 строк (в ЧМ-варианте — чересстрочные поля 525i, 240 строк картинки)
-повторяется непрерывно; видео/камеры нет.
+This version transmits a **still** (static) test card: the same black-and-white 525-line frame (in the
+FM variant — interlaced 525i fields, 240 picture lines) is repeated continuously; there is no
+video/camera.
 
-Как картинка попадает в радиотракт:
+How the picture gets into the radio path:
 
-1. `scripts/s2fm_hw/card.h` — сама таблица: 240 строк по 489 отсчётов, сжатые RLE (`card_rle`),
-   уровни в `card_pal` (sync, гашение, 14 градаций серого).
-2. `gen_fm.py` разворачивает таблицу в кадр 525×976 и считает целочисленные таблицы ЧМ:
-   `fm_inc[16]` (приращение фазы на градацию) и `fm_lut[1024]` (готовые слова I/Q) → `fm_tab_850.h`.
-3. Модуль расширения (`hook_fm_card.c`, `fm_core.c`, AP-задача) каждый тик 1 мс пишет в кольцо
-   в SHARERAM `0x73100000` слот I/Q: 976 отсчётов на строку, 15 360 на слот (15,36 Мвыб/с),
-   амплитуда 850; фаза ЧМ сквозная (`g_ph`).
-4. Стаб L1C (флаг `0x731C0637 = 1`) на каждый дескриптор TXDFE порта 0 переводит его в
-   SHARERAM-DMA из банка `0x73100000` — дескриптор берёт сэмплы из кольца.
-5. TXDFE → AFE TX (ЦАП) → RFIC0 (PLL, микшер, PA) → антенна; несущая — R5, 5806,5 МГц.
+1. `scripts/s2fm_hw/card.h` — the card itself: 240 lines of 489 samples each, RLE-compressed
+   (`card_rle`), levels in `card_pal` (sync, blanking, 14 gray steps).
+2. `gen_fm.py` expands the card into a 525×976 frame and computes the integer FM tables:
+   `fm_inc[16]` (phase increment per level) and `fm_lut[1024]` (precomputed I/Q words) → `fm_tab_850.h`.
+3. The extension module (`hook_fm_card.c`, `fm_core.c`, AP task) writes an I/Q slot to the ring in
+   SHARERAM `0x73100000` on every 1 ms tick: 976 samples per line, 15 360 per slot (15.36 Msps),
+   amplitude 850; the FM phase is continuous (`g_ph`).
+4. The L1C stub (flag `0x731C0637 = 1`), on every TXDFE port 0 descriptor, switches it to SHARERAM-DMA
+   from bank `0x73100000` — the descriptor takes samples from the ring.
+5. TXDFE → AFE TX (DAC) → RFIC0 (PLL, mixer, PA) → antenna; carrier — R5, 5806.5 MHz.
 
-Подробно: [reference/07-ntsc.md](reference/07-ntsc.md) (§3–6), дескриптор и кольцо —
+More details: [reference/07-ntsc.md](reference/07-ntsc.md) (§3–6), descriptor and ring —
 [reference/04-descriptors-txdfe.md](reference/04-descriptors-txdfe.md).
 
-## 1. Что получается и критерий
+## 1. What you get and the acceptance criterion
 
-В эфире на R5 (**5806,5 МГц**) — ЧМ NTSC-M 525i: синхроимпульс внизу по частоте, белое вверху, размах
-sync→белое 5,0 МГц, без предыскажения и без цветовой поднесущей (картинка ч/б). На экране —
-испытательная таблица с рисунка выше.
+On the air at R5 (**5806.5 MHz**) — FM NTSC-M 525i: sync at the bottom of the frequency scale, white
+at the top, sync→white deviation 5.0 MHz, no pre-emphasis and no color subcarrier (black-and-white
+picture). The screen shows the test card from the picture above.
 
-Критерий: аналоговый приёмник (телевизор) показывает эту таблицу — картинка есть
-`[проверено]`. Параметры сигнала (размах, частоты, тайминги) — в [reference/07-ntsc.md](reference/07-ntsc.md).
+Criterion: an analog receiver (TV set) shows this card — the picture appears `[verified]`. Signal
+parameters (deviation, frequencies, timings) are in [reference/07-ntsc.md](reference/07-ntsc.md).
 
-Очки Goggles 3 в методике не используются. Всё volatile (модуль расширения и раскладка — в RAM радио).
+Goggles 3 are not used in this procedure. Everything is volatile (the extension module and the layout
+are in the radio's RAM).
 
-## 2. Стенд и требования
+## 2. Bench and requirements
 
-**Модуль:** DJI O4 Lite, `ro.product.device=e3t_za530`, внешняя версия 01.00.04.00
-(`ro.dji.build.version=10.00.17.07`, build 29696). USB-гаджет модуля `2ca3:0020`; радио поднимается на
-внутренней шине модуля как `2ca3:1020` (снаружи `lsusb` его не видит). Подробности — [01-platform.md](reference/01-platform.md).
+**Module:** DJI O4 Lite, `ro.product.device=e3t_za530`, external version 01.00.04.00
+(`ro.dji.build.version=10.00.17.07`, build 29696). The module's USB gadget is `2ca3:0020`; the radio
+comes up on the module's internal bus as `2ca3:1020` (host `lsusb` does not see it). Details —
+[01-platform.md](reference/01-platform.md).
 
-**Хост:** `adb`, `arm-none-eabi-gcc` (+`objcopy`, `size`, `nm`), `python3` (+`numpy`, `scipy`, `Pillow`),
-venv openO4 (создаётся из `third_party/openO4` + `pyusb`, см.
-[third_party/README.md](third_party/README.md); скрипты ищут его в `third_party/openO4`, путь
-переопределяется `OPENO4_DIR`).
+**Host:** `adb`, `arm-none-eabi-gcc` (+`objcopy`, `size`, `nm`), `python3` (+`numpy`, `scipy`,
+`Pillow`), openO4 venv (created from `third_party/openO4` + `pyusb`, see
+[third_party/README.md](third_party/README.md); the scripts look for it in `third_party/openO4`, the
+path can be overridden with `OPENO4_DIR`).
 
-**Сторонние модули** — вендоренные снимки в `third_party/` (исходники и лицензии рядом):
-- [openO4](https://github.com/oxyp1e/openO4) (`46f10ac`, MIT) — root-ADB в RAM и DUML-транспорт;
-- [OpenDJI](https://github.com/LAP87/OpenDJI) (`8ea7f4b`, MIT) — справочник по формату IM\*H и
-  шифрованию, загрузке образов LK, карте прошивки, шаблону AP-модуля расширения;
-- [fpv-fm-emulator](https://github.com/Zapadenec1982/fpv-fm-emulator) (`19652c3`, MIT) — эмпирические
-  числа ЧМ-видео 5,8 ГГц (записи реального передатчика, не норматив);
-- [pyusb](https://github.com/pyusb/pyusb) (1.3.1, BSD-3-Clause) — зависимость openO4.
+**Third-party modules** — vendored snapshots in `third_party/` (sources and licenses alongside):
+- [openO4](https://github.com/oxyp1e/openO4) (`46f10ac`, MIT) — RAM root-ADB and DUML transport;
+- [OpenDJI](https://github.com/LAP87/OpenDJI) (`8ea7f4b`, MIT) — reference for the IM\*H format and
+  encryption, LK image loading, firmware map, AP extension module template;
+- [fpv-fm-emulator](https://github.com/Zapadenec1982/fpv-fm-emulator) (`19652c3`, MIT) — empirical
+  numbers of 5.8 GHz FM video (recordings of a real transmitter, not a standard);
+- [pyusb](https://github.com/pyusb/pyusb) (1.3.1, BSD-3-Clause) — openO4 dependency.
 
-Это конкретные варианты, на которых методика собрана и проверена, пока они были доступны в интернете;
-подробности и офлайн-сборка окружения — [third_party/README.md](third_party/README.md).
+These are the specific versions on which the procedure was built and tested while they were available
+online; details and offline environment setup — [third_party/README.md](third_party/README.md).
 
-**Перед работой:**
-- Следить за `/blackbox` на модуле: при переполнении (~99 %, ENOSPC) радио уходит с шины. Чистить
-  только с ведома владельца стенда.
-- Радио пишет калибровки во флеш через TM 0x503 **file 0/1 — туда НЕ писать**; разрешено только file 2
-  (RAM-окно `im`) и только с данными (см. п. 10).
+**Before starting:**
+- Watch `/blackbox` on the module: when it overflows (~99 %, ENOSPC) the radio drops off the bus.
+  Clean it only with the bench owner's consent.
+- The radio writes calibration data to flash via TM 0x503 **file 0/1 — do NOT write there**; only
+  file 2 (RAM window `im`) is allowed, and only with data (see §10).
 
-## 3. Стендовый доступ: root-ADB в RAM
+## 3. Bench access: root-ADB in RAM
 
-Порядок строгий: **ребут → root-ADB → радио** (смена `sys.usb.config` после включения радио его гасит).
+Order is strict: **reboot → root-ADB → radio** (changing `sys.usb.config` after the radio is up kills
+it).
 
-1. Поднять временный root-ADB в RAM (RAM-only, `/vendor` не меняется):
+1. Bring up a temporary root-ADB in RAM (RAM-only, `/vendor` is untouched):
    ```
    scripts/openo4/ram-root-new.sh
    ```
-   Проверка: `adb -s 123456789ABCDEF shell id` → `uid=0`.
-2. Включить радио из DUML-shell (контекст `dji_services`; из adb su:s0 `sysmode_client` не работает):
+   Check: `adb -s 123456789ABCDEF shell id` → `uid=0`.
+2. Enable the radio from the DUML shell (context `dji_services`; `sysmode_client` does not work from
+   adb su:s0):
    ```
    third_party/openO4/.venv/bin/python scripts/tools/o4shell.py \
        'sysmode_client -e usb_disconnect --event; sleep 8; lsusb | grep 2ca3'
    ```
-   Проверка радио (на хосте `lsusb` его нет — читать на модуле):
+   Check the radio (host `lsusb` does not see it — read on the module):
    `adb -s 123456789ABCDEF shell cat /sys/bus/usb/devices/2-1/idProduct` → `1020`.
-3. Положить управляющую утилиту `s2ctl` на модуль:
+3. Push the control utility `s2ctl` to the module:
    ```
    adb -s 123456789ABCDEF push scripts/s2ctl/s2ctl /data/local/tmp/o4ntsc/s2ctl
    adb -s 123456789ABCDEF shell chmod 755 /data/local/tmp/o4ntsc/s2ctl
    ```
-   `s2ctl` открывает `/dev/ttyS5` радио и шлёт fastboot-команды (`agent`, `reset`, `brload`, `fb`,
-   `fbcap`, `cap`, `fbcmd`), см. [05-interfaces.md](reference/05-interfaces.md).
+   `s2ctl` opens the radio's `/dev/ttyS5` and sends fastboot commands (`agent`, `reset`, `brload`,
+   `fb`, `fbcap`, `cap`, `fbcmd`), see [05-interfaces.md](reference/05-interfaces.md).
 
-## 4. Подготовка образов
+## 4. Image preparation
 
-Образы строятся из **расшифрованных стоковых разделов своего юнита**. Нужен его KEK.
+The images are built from the **decrypted stock partitions of your own unit**. Its KEK is needed.
 
-> **Короткий путь (юнит на build 29696, картинка и параметры не меняются).** Готовые образы уже
-> лежат в комплекте: `scripts/s2hook/live/img/{ap,cp,dsp,l1c,scp}.img` и `img/hook.img` (ЧМ-модуль
-> расширения `hook_fm_card`), `scripts/s2fm_hw/hook_fm_card.bin`. `run.sh` ничего не пересобирает — только
-> раскладывает эти файлы. Поэтому шаги 4–5 можно пропустить и идти сразу к шагу 6. Шаги 4–5 нужны,
-> если юнит другой сборки, картинку/параметры меняют (`mk_hook.sh`) или образы пересобираются из
-> своих KEK/payload'ов.
+> **Short path (unit on build 29696, picture and parameters unchanged).** Ready-made images are
+> already in the kit: `scripts/s2hook/live/img/{ap,cp,dsp,l1c,scp}.img` and `img/hook.img` (FM
+> extension module `hook_fm_card`), `scripts/s2fm_hw/hook_fm_card.bin`. `run.sh` rebuilds nothing —
+> it only stages these files. So steps 4–5 can be skipped and you can go straight to step 6. Steps
+> 4–5 are needed if the unit is of another build, if the picture/parameters are changed
+> (`mk_hook.sh`), or if the images are rebuilt from your own KEK/payloads.
 >
-> **Длинный путь (шаги 4–5) — в репозитории.** Референсные `scripts/s2door/KEK.bin` (KEK этого юнита,
-> 48 Б) и расшифрованные payload'ы `scripts/s2decrypt/out/plain/*_payload.bin` приложены: шаги 4.2–4.3
-> воспроизводятся офлайн, без железа, и служат сверкой. Для другого юнита KEK свой — его получают п. 4.1.
+> **Long path (steps 4–5) — in this repository.** Reference `scripts/s2door/KEK.bin` (this unit's
+> KEK, 48 B) and the decrypted payloads `scripts/s2decrypt/out/plain/*_payload.bin` are included:
+> steps 4.2–4.3 can be reproduced offline, without hardware, and serve as a reference. Another unit
+> has its own KEK — obtain it via §4.1.
 
-**4.1. Получить KEK своего юнита.** KEK (3×16 Б: TBIE/TKIE/FCIE) появляется в RAM LK после
-`flash modem-pub_key` (mode 2) по адресам `0x611149a8` / `0x611149c0` / `0x611149d8`. Чтение —
-стендовая 32-чанковая проба через сервисный тракт LK в mode 2 (`stage_read.py`, см.
+**4.1. Obtain your unit's KEK.** The KEK (3×16 B: TBIE/TKIE/FCIE) appears in LK RAM after
+`flash modem-pub_key` (mode 2) at `0x611149a8` / `0x611149c0` / `0x611149d8`. Read it with a bench
+32-chunk probe through the LK service path in mode 2 (`stage_read.py`, see
 [05-interfaces.md](reference/05-interfaces.md), §3.5):
 ```
 cd scripts/s2door
-python3 -I stage_read.py 0x611149a8 48 KEK.bin      # 48 Б = 3 ключа
+python3 -I stage_read.py 0x611149a8 48 KEK.bin      # 48 B = 3 keys
 ```
-`stage_read.py` сам переводит LK в fastboot (`reset; brload; fb`); если радио ещё под агентом —
-предварительно `s2ctl` с `agent 0` (как в `install_hook.py fresh`).
-`KEK.bin` держать `0600`; байты ключей в текстовые документы не вносить. Референсная копия KEK этого
-юнита — `scripts/s2door/KEK.bin` (на другом юните KEK свой). Формат и схема —
+`stage_read.py` itself puts LK into fastboot (`reset; brload; fb`); if the radio is still under the
+agent — first run `s2ctl` with `agent 0` (as in `install_hook.py fresh`).
+Keep `KEK.bin` at `0600`; do not put key bytes into text documents. The reference copy of this unit's
+KEK is `scripts/s2door/KEK.bin` (another unit has its own KEK). Format and scheme —
 [06-firmware.md](reference/06-firmware.md).
 
-**4.2. Расшифровать стоковые образы.** Снять `ap/cp/dsp/l1c/scp/bootarea` из
-`/vendor/modem_firmware/sparrow2/` и расшифровать (`content_key = AES-128-ECB-Decrypt(K_TBIE, hdr+0x30)`,
+**4.2. Decrypt the stock images.** Pull `ap/cp/dsp/l1c/scp/bootarea` from
+`/vendor/modem_firmware/sparrow2/` and decrypt (`content_key = AES-128-ECB-Decrypt(K_TBIE, hdr+0x30)`,
 payload AES-128-CTR):
 ```
 cd scripts/s2decrypt
 mkdir -p bin out/plain
-adb -s 123456789ABCDEF pull /vendor/modem_firmware/sparrow2/ap.img bin/ap.img   # и cp,dsp,l1c,scp,bootarea
+adb -s 123456789ABCDEF pull /vendor/modem_firmware/sparrow2/ap.img bin/ap.img   # and cp,dsp,l1c,scp,bootarea
 for f in ap cp dsp l1c scp bootarea; do
   python3 -I unwrap.py --kek-file ../s2door/KEK.bin --in bin/$f.img --outdir out/plain/ --json out/plain/${f}_summary.json
 done
 ```
-Контроль: у всех совпадает `plain_cksum` (ap `0x46cf91a5`, cp `0x8240e8bd`, dsp `0x5d266452`,
-l1c `0x3a0fea61`, scp `0x4c8a41ac`, bootarea `0x3e86cba7`). Payload'ы — в `out/plain/*_payload.bin`
-(референсные лежат в `scripts/s2decrypt/out/plain/`; SHA-256 — [06-firmware.md](reference/06-firmware.md), §3.4).
+Check: all `plain_cksum` match (ap `0x46cf91a5`, cp `0x8240e8bd`, dsp `0x5d266452`, l1c `0x3a0fea61`,
+scp `0x4c8a41ac`, bootarea `0x3e86cba7`). Payloads are in `out/plain/*_payload.bin` (reference ones
+are in `scripts/s2decrypt/out/plain/`; SHA-256 — [06-firmware.md](reference/06-firmware.md), §3.4).
 
-**4.3. Собрать stage-образы:**
+**4.3. Build the stage images:**
 ```
 cd scripts/s2hook/live
 python3 -I build_imgs.py        # -> img/{ap,cp,dsp,l1c,scp,hook}.img
 ```
-Что делает: заменяет указатель слота AP `0x898` (стоковое `0x0000b075` → `0x00058001`, точка входа
-модуля расширения), встраивает расширение Band-4 в L1C (расширение частотной таблицы, проверка
-`*(0x71047254)==0x0a8009eb`), пересобирает каждый раздел в plaintext-контейнер IM\*H v2. Детали адресов —
-[06-firmware.md](reference/06-firmware.md), Band-4 — [03-registers.md](reference/03-registers.md).
+What it does: replaces the AP slot pointer `0x898` (stock `0x0000b075` → `0x00058001`, the extension
+module entry point), bakes the Band-4 extension into L1C (frequency table extension, check
+`*(0x71047254)==0x0a8009eb`), rebuilds each partition into a plaintext IM\*H v2 container. Address
+details — [06-firmware.md](reference/06-firmware.md), Band-4 — [03-registers.md](reference/03-registers.md).
 
-> `build_imgs.py` берёт payload'ы из `scripts/s2decrypt/out/plain/` (результат п. 4.2).
+> `build_imgs.py` takes payloads from `scripts/s2decrypt/out/plain/` (result of §4.2).
 
-## 5. Сборка модуля расширения
+## 5. Building the extension module
 
-`build_imgs.py` кладёт в `img/hook.img` АМ-модуль (`hook_ntsc2.bin`). Поэтому **сначала `build_imgs.py`,
-потом `mk_hook.sh`** — последний перезаписывает `hook.img` ЧМ-модулем:
+`build_imgs.py` places the AM module (`hook_ntsc2.bin`) into `img/hook.img`. Therefore **`build_imgs.py`
+first, then `mk_hook.sh`** — the latter overwrites `hook.img` with the FM module:
 ```
 cd scripts/s2fm_hw
 scripts/mk_hook.sh
 ```
-Цепочка: `gen_fm.py --hook --ampl 850 --emit-h fm_tab_850.h` (таблицы фаз/LUT) → `mk_c.py`
-(собирает `hook_fm_card.c` из каркаса `refs/hook_fm15.c` + `fm_core.c` + `fm_tab_850.h` + `card.h`) →
+Chain: `gen_fm.py --hook --ampl 850 --emit-h fm_tab_850.h` (phase/LUT tables) → `mk_c.py` (builds
+`hook_fm_card.c` from the `refs/hook_fm15.c` skeleton + `fm_core.c` + `fm_tab_850.h` + `card.h`) →
 `arm-none-eabi-gcc -mcpu=cortex-m7 -mthumb -O2 … -T refs/hook.ld` → `hook_fm_card.bin` → `door.build`
-в `../s2hook/live/img/hook.img` (чанк BLLK → `0x58000`). Размер `.bin` ≤ 0x8000.
+into `../s2hook/live/img/hook.img` (BLLK chunk → `0x58000`). `.bin` size ≤ 0x8000.
 
-Проверка: в выводе — строка `fm_tab_850.h`, размер elf (`arm-none-eabi-size`), `o4hook_entry`,
-финальный `md5sum` для `hook_fm_card.bin` и `hook.img`. Устройство модуля — [07-ntsc.md](reference/07-ntsc.md).
+Check: the output contains the `fm_tab_850.h` line, the elf size (`arm-none-eabi-size`), `o4hook_entry`,
+the final `md5sum` for `hook_fm_card.bin` and `hook.img`. Module internals — [07-ntsc.md](reference/07-ntsc.md).
 
-## 6. Установка и запуск
+## 6. Installation and run
 
-Одной командой — сборка раскладки, старт AP с модулем расширения, настройка R5 и лог модуля:
+One command — builds the layout, starts AP with the extension module, tunes R5 and captures the module
+log:
 ```
 cd scripts/s2fm_hw
-scripts/run.sh ИМЯ
+scripts/run.sh NAME
 ```
-`run.sh` делает по шагам:
+`run.sh` does, step by step:
 
-1. `doordrv.py raw reset` — сброс радио.
+1. `doordrv.py raw reset` — reset the radio.
 2. `install_hook.py fresh routes hook ap stage_all`:
-   - **fresh** — `s2ctl agent 0; reset; brload /vendor/.../bootarea.img; fb` — ввести LK в
-     сервисный fastboot (`18d1:d00d`);
-   - **routes** — `[0x6110bca4] ← 21 57 57 57`: route-байт AP `0x6110bca5` = `0x57`, чтобы раскладка
-     AP не переходила сразу в AP;
-   - **hook** — записать `img/hook.img` по `0x58000`;
-   - **ap** — разложить `img/ap.img` (слот `0x898` уже заменён на `0x58001`);
-   - **stage_all** — разложить остальные образы и сырые разделы: `scp.img`, затем сырьё из
+   - **fresh** — `s2ctl agent 0; reset; brload /vendor/.../bootarea.img; fb` — enter LK service
+     fastboot (`18d1:d00d`);
+   - **routes** — `[0x6110bca4] ← 21 57 57 57`: AP route byte `0x6110bca5` = `0x57`, so the AP layout
+     does not jump straight into AP;
+   - **hook** — write `img/hook.img` at `0x58000`;
+   - **ap** — lay out `img/ap.img` (slot `0x898` is already replaced with `0x58001`);
+   - **stage_all** — lay out the other images and raw partitions: `scp.img`, then raw files from
      `/vendor/modem_firmware/sparrow2/` (`share_info.bin`, `amt.bin`, `pwr.bin`, `cp_nvram.bin`,
-     `rf_nvram.bin`, `ipc.bin`), затем `dsp.img`, `l1c.img`, `cp.img`, `ap.img`.
-3. `install_hook.py armtrig` — запись route-байта dsp `[0x6110bcac] ← 0x06` и тем же `flash:modem-sparrow-dsp`
-   запускает `arch_chain_load(0x400)` → старт AP; `do_system_init` вызывает модуль расширения по `0x58000`.
-4. пауза ~8,5 с (радио поднимается до `1020`).
-5. `o4freq R5` — AMT-несущая 5806,5 МГц (R5 5806 → NF+0,5). Модуль расширения на 14-й секунде своей
-   работы ставит стаб (`0x7313E000`) и CTL (`0x732F0000`, `mode=2, period=61440`) и переводит посылку
-   AMT на кольцо DMA 4×0xF000 Б (`0x73100000`, LEAD 2, 15,36 Мвыб/с). Раскладка памяти —
-   [02-memory.md](reference/02-memory.md), регистры — [03-registers.md](reference/03-registers.md),
-   дескриптор — [04-descriptors-txdfe.md](reference/04-descriptors-txdfe.md).
-6. `cap.sh ИМЯ` — снять 3 с лога модуля расширения (`out/cap_ИМЯ.bin`).
+     `rf_nvram.bin`, `ipc.bin`), then `dsp.img`, `l1c.img`, `cp.img`, `ap.img`.
+3. `install_hook.py armtrig` — writes the dsp route byte `[0x6110bcac] ← 0x06` and via the same
+   `flash:modem-sparrow-dsp` starts `arch_chain_load(0x400)` → AP start; `do_system_init` calls the
+   extension module at `0x58000`.
+4. pause ~8.5 s (the radio comes up as `1020`).
+5. `o4freq R5` — AMT carrier 5806.5 MHz (R5 5806 → NF+0.5). On its 14th second of work the extension
+   module sets up the stub (`0x7313E000`) and CTL (`0x732F0000`, `mode=2, period=61440`) and switches
+   the AMT burst to the DMA ring 4×0xF000 B (`0x73100000`, LEAD 2, 15.36 Msps). Memory layout —
+   [02-memory.md](reference/02-memory.md), registers — [03-registers.md](reference/03-registers.md),
+   descriptor — [04-descriptors-txdfe.md](reference/04-descriptors-txdfe.md).
+6. `cap.sh NAME` — capture 3 s of the extension module log (`out/cap_NAME.bin`).
 
-**Признаки успеха:** `Verify OK` по всем образам (в `out/stage_ИМЯ.txt`), строки `[O4HOOK]`/`O4FM` в
-`ttyS5`, радио `1020`, в логе модуля `L0` и счётчик слотов с шагом 1.
+**Signs of success:** `Verify OK` for all images (in `out/stage_NAME.txt`), `[O4HOOK]`/`O4FM` lines in
+`ttyS5`, radio `1020`, `L0` in the module log and a slot counter with step 1.
 
-## 7. Проверка
+## 7. Check
 
-Приёмник: аналоговый телевизор, канал R5 (5806,5 МГц). На экране — испытательная таблица с
-рисунка выше (картинка есть) `[проверено]`.
+Receiver: an analog TV set, channel R5 (5806.5 MHz). The screen shows the test card from the picture
+above (the picture appears) `[verified]`.
 
-Лог модуля (`out/cap_ИМЯ.bin`, строки `O4FM`): `L0` (нет лагов), счётчик слотов с шагом 1, ~107 тыс.
-тактов на слот (из 624 тыс.), очередь порта 2 дескриптора.
+Module log (`out/cap_NAME.bin`, `O4FM` lines): `L0` (no lags), slot counter with step 1, ~107 thousand
+clocks per slot (out of 624 thousand), port queue 2 descriptors.
 
-Параметры сигнала и численная модель — в [reference/07-ntsc.md](reference/07-ntsc.md).
+Signal parameters and the numerical model — in [reference/07-ntsc.md](reference/07-ntsc.md).
 
-## 8. Если на приёмнике нет картинки
+## 8. If there is no picture on the receiver
 
-Менять по одному параметру, в таком порядке; после каждого — `scripts/run.sh ИМЯ`:
+Change one parameter at a time, in this order; after each — `scripts/run.sh NAME`:
 
-| Симптом | Команда |
+| Symptom | Command |
 |---|---|
-| Негатив или срыв синхронизации | `scripts/mk_hook.sh --polarity -1` |
-| Бледно, слабая синхронизация | `scripts/mk_hook.sh --dev-pp 6.5` (пробовать 6–7) |
-| Приёмник стоит на 5806,0 и шумит | `scripts/mk_hook.sh --offset -0.5` |
+| Negative or loss of sync | `scripts/mk_hook.sh --polarity -1` |
+| Pale, weak sync | `scripts/mk_hook.sh --dev-pp 6.5` (try 6–7) |
+| Receiver sits at 5806.0 and hisses | `scripts/mk_hook.sh --offset -0.5` |
 
-Обычный вариант возвращает `scripts/mk_hook.sh` без ключей. Все три проверены только в численной
-модели (см. [reference/07-ntsc.md](reference/07-ntsc.md), §1 и §4.1), в эфире — нет. Надпись
-«5806.5» в таблице от `--offset` не меняется.
+The default variant returns `scripts/mk_hook.sh` with no keys. All three were tested only in the
+numerical model (see [reference/07-ntsc.md](reference/07-ntsc.md), §1 and §4.1), not on the air. The
+"5806.5" caption in the card does not change with `--offset`.
 
-## 9. Выключение и возврат в сток
+## 9. Shutdown and return to stock
 
 ```
 cd scripts/s2door
 python3 -I doordrv.py raw 'agent 1;reset;up'
 ```
-Передача прекратится, радио вернётся в сток (`1020`). Модуль расширения жил только в RAM. Для полной
-гарантии стока — перезагрузить модуль.
+Transmission stops, the radio returns to stock (`1020`). The extension module lived only in RAM. For a
+full stock guarantee, reboot the module.
 
-## 10. Ограничения и известные проблемы
+## 10. Limitations and known issues
 
-- Перед `reset; brload` обязателен `s2ctl agent 0` (это делает `install_hook.py fresh`); иначе
-  сервисный тракт LK не откроется.
-- Из модуля расширения **не читать неизвестные регистры AP** — чтение `0x500130d8/dc`, `0x52000828`
-  роняет AP.
-- Следить за `/blackbox`: переполнение (ENOSPC) снимает радио с шины.
-- `dji_mb_ctrl` вызывать только с таймаутом ответа `-o <мкс>` (иначе ответ не ждётся); `o4freq`/`o4shell`
-  это делают сами.
-- TM 0x503: писать **только file 2** (RAM-окно `im`) и **только с данными** — header-only портит
-  целевой буфер, а file 0/1 — это флеш с калибровками (порча `amt.bin`/`nvram`).
-- Радио на внутренней шине — в `lsusb` хоста его нет; жив/нет проверять через
-  `cat /sys/bus/usb/devices/2-1/idProduct`. Номера USB-устройств на шине модуля сдвигаются при каждом
-  перезапуске радио.
+- Before `reset; brload` `s2ctl agent 0` is mandatory (done by `install_hook.py fresh`); otherwise the
+  LK service path will not open.
+- From the extension module **do not read unknown AP registers** — reading `0x500130d8/dc`,
+  `0x52000828` crashes AP.
+- Watch `/blackbox`: overflow (ENOSPC) takes the radio off the bus.
+- Call `dji_mb_ctrl` only with a response timeout `-o <us>` (otherwise the response is not awaited);
+  `o4freq`/`o4shell` do it themselves.
+- TM 0x503: write **only file 2** (RAM window `im`) and **only with data** — header-only corrupts the
+  target buffer, and file 0/1 are flash with calibration data (corrupts `amt.bin`/`nvram`).
+- The radio is on the internal bus — host `lsusb` does not show it; check alive/not via
+  `cat /sys/bus/usb/devices/2-1/idProduct`. USB device numbers on the module's bus shift on every
+  radio restart.
 
-## Что не проверено
+## Not verified
 
-- Варианты `mk_hook.sh` из п. 8 — только в модели.
-- Хвост DMA-посылки: за прогон она не заканчивается.
-- Полоса передатчика дальше ±3,5 МГц от несущей; точка заворота ±1024 относительно интерполятора.
+- The `mk_hook.sh` variants from §8 — model only.
+- DMA burst tail: it does not end during a run.
+- Transmitter bandwidth beyond ±3.5 MHz from the carrier; the ±1024 wraparound point relative to the
+  interpolator.
 
-## Лицензия
+## License
 
-Собственные материалы (документация и скрипты) — MIT, см. [LICENSE](LICENSE). Сторонние модули в
-`third_party/` — под их лицензиями (`LICENSE` в каждой папке). Образы в `scripts/s2hook/live/img/`
-собраны из стоковых образов своего юнита (build 29696).
+Own materials (documentation and scripts) — MIT, see [LICENSE](LICENSE). Third-party modules in
+`third_party/` are under their own licenses (`LICENSE` in each folder). The images in
+`scripts/s2hook/live/img/` are built from your own unit's stock images (build 29696).

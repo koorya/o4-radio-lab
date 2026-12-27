@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""o4shell.py — выполнить команду на модуле O4 Lite через openO4 DUML-транспорт.
+"""o4shell.py — run a command on the O4 Lite module over the openO4 DUML transport.
 
-Зачем: на прошивке модуля 01.00.03.00 (юнит 9BTKMB2001015A) root-ADB (u:r:su:s0) сильно зарезан SELinux:
-не может писать в /tmp (dji_mb_ctrl падает на flock `/tmp/dji_mb_ctrl_0x1e00.flock`) и не может
-sysmode_client (rc 255). Из DUML-shell (контекст u:r:dji_services:s0, который даёт openO4) работают
-и dji_mb_ctrl, и sysmode_client.
+Why: on module firmware 01.00.03.00 (unit 9BTKMB2001015A) root ADB (u:r:su:s0) is heavily restricted by SELinux:
+it cannot write to /tmp (dji_mb_ctrl fails on flock `/tmp/dji_mb_ctrl_0x1e00.flock`) and cannot run
+sysmode_client (rc 255). From the DUML shell (context u:r:dji_services:s0, provided by openO4) both
+dji_mb_ctrl and sysmode_client work.
 
-Запуск (нужен venv openO4 с pyusb):
-  "$OPENO4_DIR/.venv/bin/python" tools/o4shell.py 'dji_mb_ctrl ...'   (OPENO4_DIR по умолчанию — third_party/openO4)
+Usage (needs the openO4 venv with pyusb):
+  "$OPENO4_DIR/.venv/bin/python" tools/o4shell.py 'dji_mb_ctrl ...'   (OPENO4_DIR defaults to third_party/openO4)
 """
 import os
 import sys

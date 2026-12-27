@@ -1,333 +1,333 @@
-# 07. Сигнал NTSC и генератор
+# 07. The NTSC signal and the generator
 
-Что именно передаёт стенд: ЧМ-видео NTSC-M 525i на 5806,5 МГц и как из испытательной таблицы получаются
-отсчёты I/Q. Дескриптор и кольцо DMA — в
-[04-descriptors-txdfe.md](04-descriptors-txdfe.md), регистры — в [03-registers.md](03-registers.md),
-управление несущей AMT — в [05-interfaces.md](05-interfaces.md).
+What exactly the bench transmits: FM NTSC-M 525i video on 5806.5 MHz and how the I/Q samples are obtained
+from the test card. The descriptor and the DMA ring are in
+[04-descriptors-txdfe.md](04-descriptors-txdfe.md), the registers are in [03-registers.md](03-registers.md),
+AMT carrier control is in [05-interfaces.md](05-interfaces.md).
 
-Пометки: `[проверено]` — на модуле/в эфире; `[по коду]` — разбор кода; `[модель]` — QEMU или численная
-модель; `[гипотеза]` — не подтверждено. Легенда — в [README.md](README.md).
+Marks: `[verified]` — on the module/on air; `[by code]` — code analysis; `[model]` — QEMU or numeric
+model; `[hypothesis]` — not confirmed. Legend is in [README.md](README.md).
 
-**Коротко:**
+**In brief:**
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
-| Модуляция | ЧМ, sync внизу по частоте, белое вверху, размах 5,04 МГц |
-| Развёртка | чересстрочная 525i, ч/б, строка 976 отсчётов, кадр 512 400 отсчётов |
-| Поток | 15,36 Мвыб/с, слоты по 15 360 отсчётов (1 мс), амплитуда 850 |
-| Канал | R5, 5806,5 МГц |
-| Подтверждение | аналоговый телевизор: картинка есть `[проверено]` |
+| Modulation | FM, sync at the bottom in frequency, white at the top, deviation 5.04 MHz |
+| Scanning | interlaced 525i, b/w, line 976 samples, frame 512 400 samples |
+| Stream | 15.36 Msps, slots of 15 360 samples (1 ms), amplitude 850 |
+| Channel | R5, 5806.5 MHz |
+| Confirmation | analog television: picture is present `[verified]` |
 
 ---
 
-## 1. ЧМ-видео 5,8 ГГц
+## 1. FM video 5.8 GHz
 
-Аналоговое FPV-видео — это композитный сигнал, который частотно модулирует несущую. Числа взяты из
-репозитория `fpv-fm-emulator` (`docs/vtx-calibration.md`, `vtx.py`): это записи **одного** реального
-передатчика с NTSC-камерой, а не норматив.
+Analog FPV video is a composite signal that frequency-modulates the carrier. The numbers are taken from the
+`fpv-fm-emulator` repository (`docs/vtx-calibration.md`, `vtx.py`): these are recordings of **one** real
+transmitter with an NTSC camera, not a standard.
 
-| Параметр | Значение | Основание |
+| Parameter | Value | Basis |
 |---|---|---|
-| Размах sync → белое | **5,04 МГц** (±2,52) | `fpv-fm-emulator` |
-| Глубина sync (sync → гашение) | 1,44 МГц | `fpv-fm-emulator` |
-| Полярность | sync внизу, белое вверху | `fpv-fm-emulator` |
-| Предыскажение | нет | `fpv-fm-emulator`, даташит RTC6705 |
-| Звуковая поднесущая 6,0/6,5 МГц | не передаётся, для картинки не нужна | `fpv-fm-emulator` |
-| Полоса видео | 4,2 МГц | стандарт NTSC-M |
-| Полоса по Карсону | 2·(2,52 + 4,2) = **13,4 МГц** | расчёт |
-| Полоса, где лежит 99 % мощности таблицы | 5,66 МГц | `[модель]` |
-| Полоса приёмника | порядка 17–27 МГц | `[гипотеза]`, источника нет |
+| Deviation sync → white | **5.04 MHz** (±2.52) | `fpv-fm-emulator` |
+| Sync depth (sync → blanking) | 1.44 MHz | `fpv-fm-emulator` |
+| Polarity | sync at the bottom, white at the top | `fpv-fm-emulator` |
+| Pre-emphasis | none | `fpv-fm-emulator`, RTC6705 datasheet |
+| Audio subcarrier 6.0/6.5 MHz | not transmitted, not needed for picture | `fpv-fm-emulator` |
+| Video bandwidth | 4.2 MHz | NTSC-M standard |
+| Carson bandwidth | 2·(2.52 + 4.2) = **13.4 MHz** | calculation |
+| Bandwidth holding 99 % of the card's power | 5.66 MHz | `[model]` |
+| Receiver bandwidth | on the order of 17–27 MHz | `[hypothesis]`, no source |
 
-**Что допустимо менять под приёмник** (в эфире эти варианты не проверены, только `[модель]`):
+**What may be changed for the receiver** (these variants are not verified on air, only `[model]`):
 
-| Параметр | Диапазон | Ключ `gen_fm.py` / `mk_hook.sh` |
+| Parameter | Range | `gen_fm.py` / `mk_hook.sh` key |
 |---|---|---|
-| Полярность | обратная | `--polarity -1` |
-| Размах | 6–7 МГц (значения эмулятора по умолчанию: 6 в CLI, 7 в GUI) | `--dev-pp 6.5` |
-| Сдвиг середины | −0,5 МГц: 5806,5 → 5806,0 | `--offset -0.5` |
+| Polarity | reverse | `--polarity -1` |
+| Deviation | 6–7 MHz (emulator default values: 6 in CLI, 7 in GUI) | `--dev-pp 6.5` |
+| Midpoint shift | −0.5 MHz: 5806.5 → 5806.0 | `--offset -0.5` |
 
-**Предыскажение.** Если приёмник делает деэмфазис, а передатчик предыскажения не вносит, картинка
-смазывается: корреляция 0,835. `[модель]`
+**Pre-emphasis.** If the receiver does de-emphasis while the transmitter adds no pre-emphasis, the picture
+smears: correlation 0.835. `[model]`
 
-**Знак фазы** `[проверено]`:
+**Phase sign** `[verified]`:
 
 ```
 φ[n] = φ[n−1] + 2π·f[n]/fs      I = A·cos φ      Q = A·sin φ
 ```
 
-Положительное `f` поднимает частоту в эфире, поэтому белое (`f = +2,52 МГц`) стоит выше несущей.
+A positive `f` raises the frequency on air, so white (`f = +2.52 MHz`) sits above the carrier.
 
 ---
 
 ## 2. NTSC-M 525i
 
-Строка 63,5556 мкс, поле 262,5 строки, 59,94 поля/с. Стандартный кадр — целое число отсчётов: **512 512**
-при 15,36 Мвыб/с и **256 256** при 7,68 Мвыб/с.
+Line 63.5556 µs, field 262.5 lines, 59.94 fields/s. The standard frame is an integer number of samples: **512 512**
+at 15.36 Msps and **256 256** at 7.68 Msps.
 
-### 2.1. Интервалы
+### 2.1. Intervals
 
-| Интервал | мкс | Отсчёты, 15,36 | Отсчёты, 7,68 |
+| Interval | µs | Samples, 15.36 | Samples, 7.68 |
 |---|---|---|---|
-| Строка | 63,556 | 976,213 (413×976 + 112×977) | 488,107 (469×488 + 56×489) |
-| Полустрока | 31,778 | 488,107 | 244,053 |
-| Строчный sync | 4,7 | 72 | 36 |
-| Уравнивающий импульс | 2,3 | 35 | 18 |
-| Широкий импульс / насечка | 27,1 / 4,7 | 416 / 72 | 208 / 36 |
-| Начало картинки от фронта sync | 9,5 | 146 | 73 |
-| Картинка | 52,6 | 808 | 404 |
-| Передняя площадка | 1,45 | 22 | 11 |
+| Line | 63.556 | 976.213 (413×976 + 112×977) | 488.107 (469×488 + 56×489) |
+| Half-line | 31.778 | 488.107 | 244.053 |
+| Line sync | 4.7 | 72 | 36 |
+| Equalizing pulse | 2.3 | 35 | 18 |
+| Broad pulse / serration | 27.1 / 4.7 | 416 / 72 | 208 / 36 |
+| Picture start from sync edge | 9.5 | 146 | 73 |
+| Picture | 52.6 | 808 | 404 |
+| Front porch | 1.45 | 22 | 11 |
 
-Начало полустроки `h` (0…1049) от начала кадра в стандартной сетке:
+The start of half-line `h` (0…1049) from the start of the frame in the standard grid:
 
-- 15,36 Мвыб/с: `round(h·36608/75)`;
-- 7,68 Мвыб/с: `round(h·18304/75)`.
+- 15.36 Msps: `round(h·36608/75)`;
+- 7.68 Msps: `round(h·18304/75)`.
 
-**Сетка модуля расширения проще:** строка ровно 976 отсчётов, полустрока 488, кадр 525·976 = **512 400**.
-Фронты не дрожат на 1 отсчёт (65 нс), а частоты выше номинала на 0,022 %: строки 15 737,70 Гц, поля
-59,953 Гц. Телевизор такое отклонение принимает (картинка есть) `[проверено]`.
+**The extension module's grid is simpler:** the line is exactly 976 samples, the half-line 488, the frame 525·976 = **512 400**.
+The edges do not jitter by 1 sample (65 ns), and the frequencies are above nominal by 0.022 %: lines 15 737.70 Hz,
+fields 59.953 Hz. A television accepts such a deviation (picture is present) `[verified]`.
 
-### 2.2. Раскладка полустрок
+### 2.2. Half-line layout
 
-Полустроки нумеруются с 0, поле 2 начинается с 525-й. `[по коду]`
+Half-lines are numbered from 0, field 2 starts at the 525th. `[by code]`
 
-| Поле 1 | Поле 2 | Содержание |
+| Field 1 | Field 2 | Content |
 |---|---|---|
-| 0–5 | 525–530 | 6 уравнивающих |
-| 6–11 | 531–536 | 6 широких |
-| 12–17 | 537–542 | 6 уравнивающих |
-| 18–41 | 543–567 | пустые строки |
-| 42–521 | 568–1047 | 240 строк картинки (строки 22–261 и 285–524) |
-| 522–524 | 1048–1049 | пустые строки |
+| 0–5 | 525–530 | 6 equalizing |
+| 6–11 | 531–536 | 6 broad |
+| 12–17 | 537–542 | 6 equalizing |
+| 18–41 | 543–567 | blank lines |
+| 42–521 | 568–1047 | 240 picture lines (lines 22–261 and 285–524) |
+| 522–524 | 1048–1049 | blank lines |
 
-Строчный sync начинается на чётных полустроках в обоих полях. Поле 2 сдвинуто на полстроки: это и есть
-чересстрочность.
+Line sync starts on even half-lines in both fields. Field 2 is shifted by half a line: this is the
+interlacing.
 
-### 2.3. Уровни
+### 2.3. Levels
 
-`card_pal` — единицы палитры таблицы (12,8 на 1 IRE).
+`card_pal` — card palette units (12.8 per 1 IRE).
 
-| Уровень | IRE | `card_pal` | Частота, МГц |
+| Level | IRE | `card_pal` | Frequency, MHz |
 |---|---|---|---|
-| Sync | −40 | 2048 | −2,52 |
-| Гашение | 0 | 1536 | −1,08 |
-| Чёрное (setup) | 7,5 | 1440 | −0,81 |
-| Белое | 100 | 256 | +2,52 |
+| Sync | −40 | 2048 | −2.52 |
+| Blanking | 0 | 1536 | −1.08 |
+| Black (setup) | 7.5 | 1440 | −0.81 |
+| White | 100 | 256 | +2.52 |
 
-Пересчёт: `f = 5,04 МГц·(1152 − card_pal)/1792`.
+Conversion: `f = 5.04 MHz·(1152 − card_pal)/1792`.
 
-**Цвет.** Цветовая посылка 3,58 МГц не передаётся, сигнал чёрно-белый.
+**Color.** The 3.58 MHz color burst is not transmitted, the signal is black and white.
 
 ---
 
-## 3. Испытательная таблица (`card.h`)
+## 3. The test card (`card.h`)
 
-Чёрно-белая таблица 4:3: шахматная рамка, серый фон с сеткой, круг. В круге — «R5», 8 ступеней серого,
-штрихи 0,48/0,96/1,28/1,92 МГц, белое поле с чёрной риской и «5806.5»; поперёк — плашка
-**«HELLO O4 ANALOG»**. Надпись «5806.5» — часть картинки, от `--offset` она не меняется.
+A black-and-white 4:3 card: a checkerboard border, a gray background with a grid, a circle. Inside the circle — “R5”, 8 gray
+steps, 0.48/0.96/1.28/1.92 MHz bars, a white field with a black hairline and “5806.5”; across — the
+**“HELLO O4 ANALOG”** plate. The “5806.5” caption is part of the picture, it does not change with `--offset`.
 
-| Элемент `card.h` | Содержание |
+| Element `card.h` | Content |
 |---|---|
-| `card_pal[16]` | уровни: 0 — sync, 1 — гашение, 2…15 — 14 градаций от чёрного до белого |
-| `card_tab[525]` | смещение каждой строки в `card_rle` |
-| `card_rle[19606]` | строки по 489 отсчётов (сетка 7,68 Мвыб/с), сжатые RLE |
-| `CARD_LEN`, `CARD_SUM` | 19 606 и 337 768 609 |
+| `card_pal[16]` | levels: 0 — sync, 1 — blanking, 2…15 — 14 gradations from black to white |
+| `card_tab[525]` | the offset of each line in `card_rle` |
+| `card_rle[19606]` | lines of 489 samples (7.68 Msps grid), RLE-compressed |
+| `CARD_LEN`, `CARD_SUM` | 19 606 and 337 768 609 |
 
-- **RLE:** старшие 4 бита байта — номер градации, младшие — длина 1–15. Если младшие равны 0, длина лежит
-  в следующем байте.
-- **Контрольная сумма:** `Σ (i mod 251 + 1)·card_rle[i]` по модулю 2³². Модуль расширения считает её на
-  модуле и пишет в лог `ckOK` или `ckBAD`. `[проверено]`
-- **По вертикали:** строки 22…501 таблицы идут одинаковыми парами, то есть 240 строк ×2. ЧМ-генератор
-  берёт из пары одну строку (`card_tab[22 + 2r]`), и **каждое поле показывает все 240 строк**. Мерцания
-  между полями нет, вертикальное разрешение — 240 строк.
-- **По горизонтали:** из строки пропускаются первые 73 отсчёта, берутся 404 и удваиваются до 808. На
-  переходе градаций ставится среднее соседних приращений.
-- Синхроимпульсы внутри `card_rle` — от прогрессивного АМ-формата (п. 7). ЧМ-генератор строит свои.
+- **RLE:** the high 4 bits of the byte are the gradation number, the low 4 are the length 1–15. If the low ones equal 0, the length is
+  in the next byte.
+- **Checksum:** `Σ (i mod 251 + 1)·card_rle[i]` modulo 2³². The extension module computes it on the
+  module and writes `ckOK` or `ckBAD` to the log. `[verified]`
+- **Vertically:** lines 22…501 of the card go as identical pairs, i.e. 240 lines ×2. The FM generator
+  takes one line from a pair (`card_tab[22 + 2r]`), and **every field shows all 240 lines**. There is no flicker
+  between fields, the vertical resolution is 240 lines.
+- **Horizontally:** the first 73 samples are skipped from a line, 404 are taken and doubled to 808. At a
+  gradation transition the average of the neighboring increments is placed.
+- The sync pulses inside `card_rle` are from the progressive AM format (§7). The FM generator builds its own.
 
 ---
 
-## 4. Генератор `gen_fm.py`
+## 4. The generator `gen_fm.py`
 
-Один скрипт делает эталон ЧМ, целочисленную модель модуля расширения, таблицы для C и проверку слепым ЧМ-декодером.
+A single script makes the FM reference, the integer model of the extension module, the tables for C and the check with a blind FM decoder.
 
 ```
-/usr/bin/python3 -I gen_fm.py                                            # эталон 15,36 Мвыб/с
-/usr/bin/python3 -I gen_fm.py --hook --ampl 850 --emit-h fm_tab_850.h    # модель модуля и таблицы для C
+/usr/bin/python3 -I gen_fm.py                                            # reference 15.36 Msps
+/usr/bin/python3 -I gen_fm.py --hook --ampl 850 --emit-h fm_tab_850.h    # extension module model and C tables
 /usr/bin/python3 -I gen_fm.py --rate 7.68 --dev-pp 3 --video-bw 2 --rx-lpf 2.5 --name fm_768
 ```
 
-Выход — `out/ИМЯ.iq` (int16 I, int16 Q), `_decoded.png`, `_raster.png`, `_metrics.json`. Таблица берётся
-из `refs/card.h` рядом со скриптом (или `--card`).
+The output is `out/NAME.iq` (int16 I, int16 Q), `_decoded.png`, `_raster.png`, `_metrics.json`. The card is taken
+from `refs/card.h` next to the script (or `--card`).
 
-| Ключ | По умолчанию | Смысл |
+| Key | Default | Meaning |
 |---|---|---|
-| `--rate` | 15.36 | Мвыб/с: 15.36 или 7.68; с `--hook` только 15.36 |
-| `--dev-pp` | 5.04 | размах sync → белое, МГц |
-| `--polarity` | 1 | `1` — белое вверху, `-1` — наоборот |
-| `--offset` | 0 | сдвиг середины размаха, МГц |
-| `--ampl` | 900 | амплитуда I/Q; **в модуле расширения 850** |
-| `--video-bw` | 4.2 | полоса видео, МГц (−6 дБ); на `--hook` не действует |
-| `--preemph` | выкл. | предыскажение F.405, только для опытов; на `--hook` не действует |
-| `--hook` | выкл. | целочисленная модель модуля расширения |
-| `--emit-h` | — | записать `fm_inc`/`fm_lut`; работает только вместе с `--hook` |
-| `--rx-lpf`, `--tx-pass`, `--cfo`, `--cnr` | 4.2 / 0.42 / 0.137 / 30 | модель тракта и приёмника при проверке |
+| `--rate` | 15.36 | Msps: 15.36 or 7.68; with `--hook` only 15.36 |
+| `--dev-pp` | 5.04 | deviation sync → white, MHz |
+| `--polarity` | 1 | `1` — white at the top, `-1` — the opposite |
+| `--offset` | 0 | shift of the deviation midpoint, MHz |
+| `--ampl` | 900 | I/Q amplitude; **850 in the extension module** |
+| `--video-bw` | 4.2 | video bandwidth, MHz (−6 dB); has no effect with `--hook` |
+| `--preemph` | off | pre-emphasis F.405, for experiments only; has no effect with `--hook` |
+| `--hook` | off | the integer model of the extension module |
+| `--emit-h` | — | write `fm_inc`/`fm_lut`; works only together with `--hook` |
+| `--rx-lpf`, `--tx-pass`, `--cfo`, `--cnr` | 4.2 / 0.42 / 0.137 / 30 | the model of the path and the receiver at the check |
 
-**Проверка.** Сигнал проходит модель тракта (ФНЧ передатчика ±0,42·fs, уход несущей 137 кГц, шум 30 дБ в
-полосе 17 МГц). Декодер сам находит уровни, поля и сетку строк; эталон нужен только для корреляции.
+**Check.** The signal passes through the path model (transmitter LPF ±0.42·fs, carrier drift 137 kHz, noise 30 dB in a
+17 MHz band). The decoder finds the levels, fields and line grid itself; the reference is only needed for correlation.
 
-### 4.1. Результаты модели
+### 4.1. Model results
 
-Всё в таблице — `[модель]`. «Пик» — максимум модуля I/Q после интерполяции ×8.
+Everything in the table is `[model]`. “Peak” is the maximum of the I/Q magnitude after ×8 interpolation.
 
-| Вариант | A | Корр. кадра | Корр. текста | Размах, МГц | 99 % мощности, МГц | Пик |
+| Variant | A | Frame corr. | Text corr. | Deviation, MHz | 99 % of power, MHz | Peak |
 |---|---|---|---|---|---|---|
-| 15,36, эталон | 900 | **0,997** | 0,998 | 5,02 | 5,66 | 918 |
-| 15,36, модель модуля | 900 | 0,998 | 0,999 | 5,02 | 5,66 | 962 |
-| **15,36, модель модуля (конфигурация, использованная в эфире)** | **850** | **0,998** | 0,999 | 5,02 | 5,66 | **908** |
-| 15,36, эталон, шум 20 дБ | 900 | 0,994 | 0,996 | 5,02 | 5,66 | 918 |
-| 15,36, эталон, шум 12 дБ | 900 | 0,976 | 0,982 | 5,02 | 5,66 | 918 |
-| 15,36, эталон, размах 7 МГц | 900 | 0,997 | 0,998 | 6,97 | 7,67 | 967 |
-| 15,36, модуль, размах 6,5 МГц | 850 | 0,998 | 0,999 | 6,47 | 7,19 | 924 |
+| 15.36, reference | 900 | **0.997** | 0.998 | 5.02 | 5.66 | 918 |
+| 15.36, module model | 900 | 0.998 | 0.999 | 5.02 | 5.66 | 962 |
+| **15.36, module model (configuration used on air)** | **850** | **0.998** | 0.999 | 5.02 | 5.66 | **908** |
+| 15.36, reference, noise 20 dB | 900 | 0.994 | 0.996 | 5.02 | 5.66 | 918 |
+| 15.36, reference, noise 12 dB | 900 | 0.976 | 0.982 | 5.02 | 5.66 | 918 |
+| 15.36, reference, deviation 7 MHz | 900 | 0.997 | 0.998 | 6.97 | 7.67 | 967 |
+| 15.36, module, deviation 6.5 MHz | 850 | 0.998 | 0.999 | 6.47 | 7.19 | 924 |
 
-### 4.2. Запас по амплитуде
+### 4.2. Amplitude headroom
 
-TXDFE заворачивает отсчёты на ±1024 `[проверено]`. До интерполятора это происходит или после, не
-установлено, поэтому ниже 1024 держат пик **после** интерполяции. Отсюда A = 850.
+TXDFE wraps samples around at ±1024 `[verified]`. Whether this happens before or after the interpolator is not
+established, so the peak **after** interpolation is kept below 1024. Hence A = 850.
 
-Для 7,68 Мвыб/с выбросы интерполяции больше, и амплитуду приходится снижать `[модель]`:
+For 7.68 Msps the interpolation overshoots are larger, and the amplitude has to be lowered `[model]`:
 
-| Видео / размах, МГц | Корр. кадра | 99 % мощности, МГц | Пик при A = 900 | Безопасная A |
+| Video / deviation, MHz | Frame corr. | 99 % of power, MHz | Peak at A = 900 | Safe A |
 |---|---|---|---|---|
-| 2 / 3 | 0,991 | 3,55 | 964 | 850 |
-| 3 / 3 | 0,995 | 3,61 | 1029 | 800 |
-| 3 / 4 | 0,995 | 4,69 | 1126 | 750 |
-| 3,6 / 5,04 | 0,994 | 5,64 | 1255 | 700 |
+| 2 / 3 | 0.991 | 3.55 | 964 | 850 |
+| 3 / 3 | 0.995 | 3.61 | 1029 | 800 |
+| 3 / 4 | 0.995 | 4.69 | 1126 | 750 |
+| 3.6 / 5.04 | 0.994 | 5.64 | 1255 | 700 |
 
-7,68 Мвыб/с — запасной вариант, лучшее сочетание — 3 / 4 с A = 750. Он требует ФНЧ по строке до ЧМ, а в
-`fm_core.c` такого фильтра нет.
+7.68 Msps is a fallback, the best combination is 3 / 4 with A = 750. It requires an LPF per line before FM, and in
+`fm_core.c` there is no such filter.
 
 ---
 
-## 5. Алгоритм модуля расширения (`fm_core.c`)
+## 5. The extension module algorithm (`fm_core.c`)
 
-Только целые числа. Таблицы `fm_inc` и `fm_lut` лежат в `fm_tab_850.h`.
+Integers only. The tables `fm_inc` and `fm_lut` are in `fm_tab_850.h`.
 
-| Элемент | Устройство |
+| Element | Design |
 |---|---|
-| `fm_inc[16]` | приращение фазы на градацию: `f/fs·2³²`, int32. Sync `0xD6000000`, белое `0x2A000000`. Все чётные, поэтому полусумма точна |
-| `line_build(li)` | раскладывает строку 0…524 в 976 приращений |
-| `g_ph` | аккумулятор фазы, 32 бита. **Не сбрасывается ни между слотами, ни между кадрами** |
-| `fm_lut[1024]` | готовые слова I/Q, 4 КБ; индекс — старшие 10 бит фазы |
-| Слово | `(uint16)I \| Q<<16`, модуль постоянный, A = 850 |
-| `fill_slot_fm(b)` | пишет 15 360 слов в слот; строка может продолжиться в следующем слоте |
+| `fm_inc[16]` | phase increment per gradation: `f/fs·2³²`, int32. Sync `0xD6000000`, white `0x2A000000`. All even, so the half-sum is exact |
+| `line_build(li)` | lays a line 0…524 out into 976 increments |
+| `g_ph` | phase accumulator, 32 bits. **Not reset between slots or between frames** |
+| `fm_lut[1024]` | ready I/Q words, 4 kB; the index is the high 10 bits of the phase |
+| Word | `(uint16)I \| Q<<16`, magnitude constant, A = 850 |
+| `fill_slot_fm(b)` | writes 15 360 words into a slot; a line may continue in the next slot |
 
-На каждый отсчёт: `ph += inc; слово = lut[ph >> 22]`. Запись идёт по 4 слова инструкцией `stmia`.
+Per sample: `ph += inc; word = lut[ph >> 22]`. The write goes in 4 words with the `stmia` instruction.
 
-**Строка картинки:** 72 sync + 74 гашение + 808 картинка + 22 гашение = 976. Остальные строки — две
-полустроки по 488 с импульсом 35, 416, 72 или без импульса.
+**Picture line:** 72 sync + 74 blanking + 808 picture + 22 blanking = 976. The other lines are two
+half-lines of 488 with a pulse of 35, 416, 72 or no pulse.
 
-**Память:**
-- Буфер строки `uint32_t[976]` лежит на стеке задачи (`stack_size` 0x2000), адрес `0x2002F0F0` — это
-  DTCM. `[проверено]` В `.bss` модуля расширения (`0x61180000`) его держать нельзя: область некэшируемая.
-- Таблицы — `const` в образе модуля расширения (ITCM). Образ 27 290 Б из 32 768.
+**Memory:**
+- The line buffer `uint32_t[976]` sits on the task stack (`stack_size` 0x2000), address `0x2002F0F0` — this is
+  DTCM. `[verified]` It cannot be kept in the extension module's `.bss` (`0x61180000`): that area is non-cacheable.
+- The tables are `const` in the extension module image (ITCM). The image is 27 290 B out of 32 768.
 
-**Сверка с моделью:** 66 слотов из 66 (1 013 760 отсчётов, включая стык кадров) совпали с
-`gen_fm.py --hook` бит в бит. `[модель]`
+**Comparison with the model:** 66 of 66 slots (1 013 760 samples, including the frame seam) matched
+`gen_fm.py --hook` bit for bit. `[model]`
 
-### 5.1. Такты
+### 5.1. Clocks
 
-Бюджет — 624 тыс. тактов на слот (1 мс).
+The budget is 624 thousand clocks per slot (1 ms).
 
-| Величина | Значение | Статус |
+| Quantity | Value | Status |
 |---|---|---|
-| Инструкций на слот, среднее / максимум | 136 тыс. / 173 тыс. | `[модель]` |
-| Тактов на слот, среднее | **107–108 тыс. (17 %)** | `[проверено]` |
-| Тактов на слот, максимум | **229 тыс. (37 %)** | `[проверено]` |
+| Instructions per slot, average / maximum | 136 thousand / 173 thousand | `[model]` |
+| Clocks per slot, average | **107–108 thousand (17 %)** | `[verified]` |
+| Clocks per slot, maximum | **229 thousand (37 %)** | `[verified]` |
 
-Цикл задачи: выставить флаг стаба, дописать не больше LEAD = 2 слотов, `VTASK_DELAY(1)`. Без
-`VTASK_DELAY(1)` радио падает, даже если генератор успевает. `[проверено]` При опоздании задача
-пересинхронизируется и увеличивает счётчик лагов `L`.
+The task loop: set the stub flag, append no more than LEAD = 2 slots, `VTASK_DELAY(1)`. Without
+`VTASK_DELAY(1)` the radio crashes even if the generator keeps up. `[verified]` On a delay the task
+resynchronizes and increments the lag counter `L`.
 
 ---
 
-## 6. Дескриптор 15,36 Мвыб/с и кольцо
+## 6. The 15.36 Msps descriptor and the ring
 
-Отличия от 7,68 Мвыб/с; полный разбор слов — в [04-descriptors-txdfe.md](04-descriptors-txdfe.md).
+The differences from 7.68 Msps; the full word breakdown is in [04-descriptors-txdfe.md](04-descriptors-txdfe.md).
 
-| Слово | 7,68 | 15,36 | Смысл |
+| Word | 7.68 | 15.36 | Meaning |
 |---|---|---|---|
-| w1 | `5403C000` | `6303C000` | 15 × 1024, 3 каскада вместо 4 |
-| w7 (средний слот) | `00040000` | `00080000` | задержка интерполятора |
+| w1 | `5403C000` | `6303C000` | 15 × 1024, 3 stages instead of 4 |
+| w7 (middle slot) | `00040000` | `00080000` | interpolator delay |
 | w9 | `80008305` | `80008185` | DMA, rate2 = 6 |
 | w11 [29:24] | `0D` | `07` | rate2 + 1 |
-| w12 | `0FEB6FE5` | `0FEB6FE5` | не меняется |
-| w16 [21:16] | `0F` | `1F` | маска каскадов, бит 13 снять |
-| w33 [17:0], w34 | адрес в банке / 8 | то же: `0`, `1E00`, `3C00`, `5A00` | начало слота |
-| w35 [17:0] | `1E00` | `3C00` | отсчётов на слот |
+| w12 | `0FEB6FE5` | `0FEB6FE5` | unchanged |
+| w16 [21:16] | `0F` | `1F` | stage mask, clear bit 13 |
+| w33 [17:0], w34 | address in bank / 8 | same: `0`, `1E00`, `3C00`, `5A00` | slot start |
+| w35 [17:0] | `1E00` | `3C00` | samples per slot |
 
-| Элемент | Значение |
+| Element | Value |
 |---|---|
-| Кольцо | 4 × `0xF000` Б с `0x73100000`, NSLOT 4, LEAD 2 |
-| Стаб | `0x7313E000`, 228 Б; замена 10 Б по `0x73018028` |
+| Ring | 4 × `0xF000` B at `0x73100000`, NSLOT 4, LEAD 2 |
+| Stub | `0x7313E000`, 228 B; replacement of 10 B at `0x73018028` |
 | CTL `0x732F0000` | `mode=2`, `base=0`, `period=61440` |
-| Флаг | `0x731C0637 = 1` каждый тик: настройка канала его сбрасывает |
+| Flag | `0x731C0637 = 1` every tick: channel setup clears it |
 
 ---
 
-## 7. Другие форматы и свойства тракта
+## 7. Other formats and path properties
 
-### 7.1. АМ-формат
+### 7.1. AM format
 
-Тот же тракт передаёт и АМ-NTSC: огибающая несёт видео, в слове I/Q используется только I, `Q = 0`.
+The same path also transmits AM-NTSC: the envelope carries the video, only I is used in the I/Q word, `Q = 0`.
 
-| Параметр | АМ | ЧМ |
+| Parameter | AM | FM |
 |---|---|---|
-| Частота выборки | 7,68 Мвыб/с | 15,36 Мвыб/с |
-| Отсчётов на кадр | 256 256 | 512 400 |
-| Развёртка | прогрессивная, 525 строк, 29,97 кадра/с | чересстрочная 525i, 59,953 поля/с |
-| Полярность | sync — максимум огибающей | sync — нижняя частота |
-| Амплитуда | sync 900, белое 112 | постоянная, 850 |
-| Кольцо | 8 слотов по 1 мс | 4 слота по 1 мс |
+| Sample rate | 7.68 Msps | 15.36 Msps |
+| Samples per frame | 256 256 | 512 400 |
+| Scanning | progressive, 525 lines, 29.97 frames/s | interlaced 525i, 59.953 fields/s |
+| Polarity | sync — envelope maximum | sync — lowest frequency |
+| Amplitude | sync 900, white 112 | constant, 850 |
+| Ring | 8 slots of 1 ms | 4 slots of 1 ms |
 
-Уровни огибающей относительно sync: гашение 0,75, белое 0,125.
+The envelope levels relative to sync: blanking 0.75, white 0.125.
 
-- **Почему ЧМ.** АМ-таблица на R5 аналоговым приёмником с телевизором не показывается `[проверено]`.
-  Приёмник 5,8 ГГц ждёт ЧМ, а телевизор — чересстрочный 525i с уравнивающими импульсами; ЧМ-вариант
-  телевизор показывает `[проверено]`.
-- **Заворот ±1024.** При пике 1800 sync из максимума огибающей превращается в провал: отсчёт `x > 1024`
-  выходит как `2048 − x`. При пике 900 заворота нет. `[проверено]`
-- **Повторы по 4,000 мс** (30 720 отсчётов, полный оборот кольца из 4 слотов) — признак того, что генератор
-  не успевает за 1 мс на слот. `[проверено]`
-- **`ntsc_iq.py`** — отдельный генератор: чересстрочный кадр с 8 полосами, АМ с частично подавленной
-  боковой, форматы `cf32`/`iq16`/`iq16x2`. В модуле расширения не используется. `[по коду]`
+- **Why FM.** The AM card on R5 is not displayed by an analog receiver with a television `[verified]`.
+  The 5.8 GHz receiver expects FM, and the television expects interlaced 525i with equalizing pulses; the FM variant is
+  displayed by the television `[verified]`.
+- **±1024 wraparound.** At a peak of 1800 the sync turns from the envelope maximum into a dip: a sample `x > 1024`
+  comes out as `2048 − x`. At a peak of 900 there is no wraparound. `[verified]`
+- **Repeats every 4.000 ms** (30 720 samples, a full turn of the 4-slot ring) are a sign that the generator
+  does not keep up with 1 ms per slot. `[verified]`
+- **`ntsc_iq.py`** is a separate generator: an interlaced frame with 8 bars, AM with a partially suppressed
+  sideband, formats `cf32`/`iq16`/`iq16x2`. It is not used in the extension module. `[by code]`
 
-### 7.2. Частота канала и сдвиг
+### 7.2. Channel frequency and shift
 
-- `NF = f − 3186,5 МГц`, сетка AMT идёт через 1 МГц со значениями вида `xxxx,5`. `[по коду]`
-- **R5:** центр RaceBand 5806 МГц, излучается **5806,5 МГц**, NF = 2620 = `0xA3C`. NF `0xA36` — это
-  5800,5 МГц. Остальные каналы — в [01-platform.md](01-platform.md).
-- **Сдвиг 0,5 МГц** (R5: 5806,5 вместо центра 5806) телевизор принимает — картинка есть `[проверено]`.
+- `NF = f − 3186.5 MHz`, the AMT grid goes every 1 MHz with values of the form `xxxx.5`. `[by code]`
+- **R5:** the RaceBand center is 5806 MHz, the radiated frequency is **5806.5 MHz**, NF = 2620 = `0xA3C`. NF `0xA36` is
+  5800.5 MHz. The other channels are in [01-platform.md](01-platform.md).
+- **The 0.5 MHz shift** (R5: 5806.5 instead of the 5806 center) is accepted by the television — picture is present `[verified]`.
 
-Сдвинуть сигнал на −0,5 МГц можно двумя способами:
+The signal can be shifted by −0.5 MHz in two ways:
 
-| Способ | Что сделать | Статус |
+| Method | What to do | Status |
 |---|---|---|
-| В таблице `fm_inc` (проще) | `mk_hook.sh --offset -0.5` | `[модель]` |
-| Аппаратный NCO | записать **−249856** в `0x71286C20` | `[гипотеза]`, расчёт |
+| In the `fm_inc` table (simpler) | `mk_hook.sh --offset -0.5` | `[model]` |
+| Hardware NCO | write **−249856** to `0x71286C20` | `[hypothesis]`, calculation |
 
-NCO-поле `0x71286C20` — герцы со знаком, шаг 1024 Гц; на константе AMT это `[проверено]`: ±102 400 сдвигают
-несущую примерно на ±102 кГц. На 15,36 Мвыб/с шаг вдвое больше, поэтому для −500 кГц записывают половину:
-−249 856 даёт −499,7 кГц.
+The NCO field `0x71286C20` is signed hertz, step 1024 Hz; on the AMT constant this is `[verified]`: ±102 400 shift the
+carrier by about ±102 kHz. At 15.36 Msps the step is twice as large, so for −500 kHz half is written:
+−249 856 gives −499.7 kHz.
 
-### 7.3. Полоса тракта
+### 7.3. Path bandwidth
 
-- Тракт ровный (±3 дБ) до **±3,5 МГц** от несущей; дальше измерению мешает шум. `[проверено]`
-- Это граница измерения, а не известный срез фильтра. По Карсону видео занимает ±6,7 МГц, и за ±3,5 МГц
-  поведение тракта не установлено. `[гипотеза]`
-- Таблице этого хватает: 99 % её мощности в эфире лежит в 5,97 МГц, то есть примерно в ±3 МГц. `[проверено]`
+- The path is flat (±3 dB) up to **±3.5 MHz** from the carrier; beyond that noise interferes with measurement. `[verified]`
+- This is the measurement limit, not a known filter cutoff. By Carson the video occupies ±6.7 MHz, and beyond ±3.5 MHz the path
+  behavior is not established. `[hypothesis]`
+- The card is fine with this: 99 % of its power on air lies within 5.97 MHz, i.e. about ±3 MHz. `[verified]`
 
 ---
 
-## Источники
+## Sources
 
-- Внешний источник чисел ЧМ — репозиторий `fpv-fm-emulator`, коммит `19652c3`; вендоренная копия —
+- The external source of the FM numbers is the `fpv-fm-emulator` repository, commit `19652c3`; the vendored copy is
   [`../third_party/fpv-fm-emulator`](../third_party/fpv-fm-emulator/VENDOR.md).

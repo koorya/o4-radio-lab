@@ -1,5 +1,5 @@
 #!/bin/bash
-# mk_hook.sh [ключи gen_fm.py]: таблицы -> hook_fm_card.c -> .bin -> s2hook/live/img/hook.img. Напр.: mk_hook.sh --offset -0.5 ; --polarity -1 ; --dev-pp 6.5
+# mk_hook.sh [gen_fm.py options]: tables -> hook_fm_card.c -> .bin -> s2hook/live/img/hook.img. E.g.: mk_hook.sh --offset -0.5 ; --polarity -1 ; --dev-pp 6.5
 set -e; W=$(cd "$(dirname "$0")/.." && pwd); L=$W/../s2hook/live; cd $W; mkdir -p out
 /usr/bin/python3 -I scripts/gen_fm.py --hook --ampl 850 --emit-h fm_tab_850.h --name model850 "$@" > out/model850.txt; head -1 fm_tab_850.h
 /usr/bin/python3 -I scripts/mk_c.py

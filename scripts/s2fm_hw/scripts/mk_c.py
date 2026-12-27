@@ -1,4 +1,4 @@
-"""mk_c.py : hook_fm_card.c = каркас refs/hook_fm15.c, где тон fm_core.h/fm_fill заменён на ЧМ 525i из fm_core.c."""
+"""mk_c.py : hook_fm_card.c = the refs/hook_fm15.c skeleton with the fm_core.h/fm_fill tone replaced by FM 525i from fm_core.c."""
 import os
 W = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 s = open(f'{W}/refs/hook_fm15.c').read()

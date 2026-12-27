@@ -1,14 +1,14 @@
-# fpv-fm-emulator — вендоренный снимок
+# fpv-fm-emulator — vendored snapshot
 
-- **Оригинал:** https://github.com/Zapadenec1982/fpv-fm-emulator
-- **Коммит:** `19652c31b614b658bac6934bb6236e9dd2d50253` (2026-12-22)
-- **Лицензия:** MIT (`LICENSE`).
-- **Снимок:** клон без `.git` и `__pycache__`.
+- **Original:** https://github.com/Zapadenec1982/fpv-fm-emulator
+- **Commit:** `19652c31b614b658bac6934bb6236e9dd2d50253` (2026-12-22)
+- **License:** MIT (`LICENSE`).
+- **Snapshot:** clone without `.git` and `__pycache__`.
 
-## Зачем нужен методике
+## Why needed for the methodology
 
-Источник чисел стандарта ЧМ-видео 5,8 ГГц: размах sync→белое 5,04 МГц (±2,52), глубина sync
-1,44 МГц, полярность (sync внизу по частоте), отсутствие предыскажения, полоса видео 4,2 МГц,
-отсутствие звуковой поднесущей в записи эталона (`docs/vtx-calibration.md`, `vtx.py`). Отсюда же
-взяты проверочные параметры генератора `scripts/s2fm_hw/scripts/gen_fm.py` и таблицы
-`reference/07-ntsc.md`. Код эмулятора в методике не запускается.
+A source of the 5.8 GHz FM video standard numbers: sync→white deviation 5.04 MHz (±2.52), sync depth
+1.44 MHz, polarity (sync at the bottom in frequency), absence of pre-emphasis, video bandwidth 4.2 MHz,
+absence of an audio subcarrier in the reference recording (`docs/vtx-calibration.md`, `vtx.py`). The check
+parameters of the generator `scripts/s2fm_hw/scripts/gen_fm.py` and the tables of
+`reference/07-ntsc.md` are taken from here too. The emulator's code is not run in the methodology.

@@ -12,7 +12,7 @@ typedef u32(*alloc_t)(u32); typedef void(*pack_t)(u32,void*,u32); typedef void(*
 static u8 p[0x100] __attribute__((aligned(8))), cfg[0x140] __attribute__((aligned(8)));
 static void dump(const char*n,u32 d){puts_(n);puts_("\n");for(int i=0;i<36;i++){hex(R(d+4*i));if(i%8==7)puts_("\n");}puts_("\n");}
 
-// mode: 0 обычный, 1 DMA, 2 константа
+// mode: 0 normal, 1 DMA, 2 constant
 static void run(const char*name,int first,int last,int mode,int bw,int nsym,int cp0,int cp1){
   for(unsigned i=0;i<sizeof p;i++)p[i]=0; for(unsigned i=0;i<sizeof cfg;i++)cfg[i]=0;
   *(u32*)(p+4)=1; p[9]=bw; p[0xd]=first; p[0xe]=last;

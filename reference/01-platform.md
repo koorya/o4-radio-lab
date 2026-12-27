@@ -1,173 +1,180 @@
-# 01. Платформа O4 Lite (Sparrow2) и её радиочасть
+# 01. O4 Lite platform (Sparrow2) and its radio part
 
-Системное описание радиомодуля O4 Lite (Air Unit) на SoC Sparrow2: идентичность, состав прошивки
-радио, тракт передачи 5,8 ГГц и управление им, отличия от аппаратуры Goggles 3 (G3), каналы и частоты.
-Детали образов и ключей — в [06-firmware.md](06-firmware.md); карта памяти и буферов —
-в [02-memory.md](02-memory.md).
+A system description of the O4 Lite radio module (Air Unit) on the Sparrow2 SoC: identity, radio
+firmware composition, the 5.8 GHz transmit path and its control, differences from Goggles 3 (G3)
+hardware, channels and frequencies. Details of images and keys are in [06-firmware.md](06-firmware.md);
+the memory and buffer map is in [02-memory.md](02-memory.md).
 
-Статусные пометки: `[проверено]` — на модуле/в эфире; `[по коду]` — статический разбор образов;
-`[гипотеза]` — не подтверждено. Легенда — в [README.md](README.md).
+Status marks: `[verified]` — on the module/on the air; `[by code]` — static analysis of images;
+`[hypothesis]` — not confirmed. Legend — in [README.md](README.md).
 
-## 1. Идентичность и прошивка
+## 1. Identity and firmware
 
-| Параметр | Значение |
+| Parameter | Value |
 |---|---|
 | USB product string | `O4-9BTKMB2001015A` |
-| USB VID:PID (Linux-гаджет снаружи) | `2ca3:0020`, DUML-интерфейс 4 (usbfs) |
-| Радио на внутренней шине модуля | `2ca3:1020` (включено) |
-| Радио в BootROM / fastboot / brload | `2ca3:0040` / `2ca3:d00d` / `18d1:d00d` |
+| USB VID:PID (Linux gadget outside) | `2ca3:0020`, DUML interface 4 (usbfs) |
+| Radio on the module's internal bus | `2ca3:1020` (enabled) |
+| Radio in BootROM / fastboot / brload | `2ca3:0040` / `2ca3:d00d` / `18d1:d00d` |
 | `ro.product.device` | `e3t_za530` |
 | `dji.prop.external_version` | `01.00.04.00` |
 | `ro.dji.build.version` | `10.00.17.07`, build **29696** |
-| LK радио | `P4DKF_LOCAL`, target `SPARROW2_ZA530` |
-| Разделы eMMC | 23 раздела; `/vendor` = `/dev/block/mmcblk0p17`, slot 1, dm-verity enforcing |
+| Radio LK | `P4DKF_LOCAL`, target `SPARROW2_ZA530` |
+| eMMC partitions | 23 partitions; `/vendor` = `/dev/block/mmcblk0p17`, slot 1, dm-verity enforcing |
 
-- Радио-образы лежат в `/vendor/modem_firmware/sparrow2/`. На build 29696 их размеры: `ap.img` 352992,
-  `cp.img` 509280, `l1c.img` 646176, `dsp.img` 255648, `ipc.bin` 608. `[проверено]`
-- NVRAM модуля: `rf_nvram.bin` (общий со стоком), `amt.bin` (свой на юнит). `[проверено]`
-- Отличия от более ранней прошивки модуля (`01.00.03.00` / `10.00.14.45`, build 20974, LK `May 28 2025`):
-  другая сборка радио, другие размеры образов. Для построения стенда берётся **29696**; весь справочник
-  относится к ней. `[проверено]`
-- Отличия от za530_lite 2026-04 (сборка, снятая с G3 как «вариант O4 Lite», AP от `Apr 1`): близкая, но
-  не идентичная сборка (разные md5 `ap.img`, разные размеры и адреса образов). Точные образы 29696 сняты
-  расшифровкой контейнеров модуля; L1C2 длиннее (`0x73018000..0x73068EFC` против обрыва на `0x73060100`
-  у G3), CP2 по `0x733ca000`. Адреса ниже — для 29696. `[по коду]`
+- The radio images are in `/vendor/modem_firmware/sparrow2/`. On build 29696 their sizes are: `ap.img`
+  352992, `cp.img` 509280, `l1c.img` 646176, `dsp.img` 255648, `ipc.bin` 608. `[verified]`
+- Module NVRAM: `rf_nvram.bin` (shared with stock), `amt.bin` (per unit). `[verified]`
+- Differences from an earlier module firmware (`01.00.03.00` / `10.00.14.45`, build 20974, LK
+  `May 28 2025`): a different radio build, different image sizes. **29696** is taken for the bench; the
+  whole reference applies to it. `[verified]`
+- Differences from za530_lite 2026-04 (the build taken from G3 as the "O4 Lite variant", AP from
+  `Apr 1`): a close but not identical build (different `ap.img` md5, different image sizes and
+  addresses). The exact 29696 images were obtained by decrypting the module's containers; L1C2 is
+  longer (`0x73018000..0x73068EFC` vs. ending at `0x73060100` on G3), CP2 at `0x733ca000`. The
+  addresses below are for 29696. `[by code]`
 
-Образы расшифровываются штатным сервисным трактом LK (режим тестовых образов mode 0 / mode 2); per-unit
-KEK (3×16 Б) выдаётся в RAM LK. Процедура и ключевой материал — в [06-firmware.md](06-firmware.md);
-байты KEK в документацию не выводятся.
+The images are decrypted through the standard LK service path (test-image mode 0 / mode 2); the
+per-unit KEK (3×16 B) is handed out in LK RAM. Procedure and key material — in
+[06-firmware.md](06-firmware.md); KEK bytes are not printed in the documentation.
 
-## 2. Состав прошивки радио
+## 2. Radio firmware composition
 
-Контейнеры IM*H v2 в `/vendor/modem_firmware/sparrow2/`; LK раскладывает чанки по адресам загрузки.
-Роль образов — коротко; подробности в [06-firmware.md](06-firmware.md), карта RAM — в
+IM*H v2 containers in `/vendor/modem_firmware/sparrow2/`; LK lays out the chunks at their load
+addresses. Roles of the images briefly; details in [06-firmware.md](06-firmware.md), RAM map in
 [02-memory.md](02-memory.md).
 
-| Образ (чанк) | Адрес загрузки | Процессор / роль |
+| Image (chunk) | Load address | Processor / role |
 |---|---|---|
-| `ap.img` (BLLK) | `0x00000400` | AP (Cortex-M7): инициализация радио, USB, супервайзер; `do_system_init` |
-| `bootarea.img` (BLLK) | `0x61100000` | LK (загрузчик/fastboot, верификатор, загрузчик чанков) |
-| `bootarea.img` (BLFA) | `0x00057000` | резидентный чанк AP ITCM (128 Б) |
-| `cp.img` (BLLK) | `0x70000000` | CP: планирование эфира/мощности, разбор TM/DUML, IPC в L1C |
-| `cp.img` (CP2) | `0x733ca000` | продолжение CP (разбор TM 0x602/0x603 и др.) |
-| `l1c.img` (BLLK) | `0x71000000` | L1C (Cortex-M7): PHY/слоты, драйвер TXDFE, планировщик AMT |
-| `l1c.img` (L1C2) | `0x73018000` | overlay L1C в SHARERAM: ВЧ-драйвер, IQ-кал, селектор DMA, венеры |
-| `dsp.img` | `0x73200000` | DSP (CEVA-X): модем; boot-stub копируется в `0x73340000` |
-| `scp.img` (BLM0) | `0x62000000` | SCP (сервисный процессор) |
+| `ap.img` (BLLK) | `0x00000400` | AP (Cortex-M7): radio init, USB, supervisor; `do_system_init` |
+| `bootarea.img` (BLLK) | `0x61100000` | LK (loader/fastboot, verifier, chunk loader) |
+| `bootarea.img` (BLFA) | `0x00057000` | resident AP ITCM chunk (128 B) |
+| `cp.img` (BLLK) | `0x70000000` | CP: air/power scheduling, TM/DUML parsing, IPC to L1C |
+| `cp.img` (CP2) | `0x733ca000` | continuation of CP (parsing TM 0x602/0x603 etc.) |
+| `l1c.img` (BLLK) | `0x71000000` | L1C (Cortex-M7): PHY/slots, TXDFE driver, AMT scheduler |
+| `l1c.img` (L1C2) | `0x73018000` | L1C overlay in SHARERAM: RF driver, IQ cal, DMA selector, veneers |
+| `dsp.img` | `0x73200000` | DSP (CEVA-X): modem; boot stub is copied to `0x73340000` |
+| `scp.img` (BLM0) | `0x62000000` | SCP (service processor) |
 
-Сырые SDRH-данные LK раскладывает по cmd-адресам: `amt.bin`→`0x73005000`, `pwr.bin`→`0x73000000`
-(15×`0x2000`), `rf_nvram`→`0x73002800`, `cp_nvram`→`0x61000800`, `ipc.bin`→`0x61000000`. `[по коду]`
+LK lays out raw SDRH data at cmd addresses: `amt.bin`→`0x73005000`, `pwr.bin`→`0x73000000`
+(15×`0x2000`), `rf_nvram`→`0x73002800`, `cp_nvram`→`0x61000800`, `ipc.bin`→`0x61000000`. `[by code]`
 
-## 3. Блок-схема TX-тракта и управления
+## 3. TX path and control block diagram
 
-Цепочка «команда → цифра → ВЧ → эфир» и кто чем управляет.
+The chain "command → digital → RF → air" and who controls what.
 
 ```
-CP (TM 0x602/0x603) --IPC id 0x12--> L1C (планировщик слотов 1 мс)
-   L1C: AMT-структура, скан-слоты, кольцо дескрипторов TXDFE, TP-программа
+CP (TM 0x602/0x603) --IPC id 0x12--> L1C (1 ms slot scheduler)
+   L1C: AMT structure, scan slots, TXDFE descriptor ring, TP program
       |                                   |                         |
       v                                   v                         v
-   TXDFE (0x52080000, порты 0..3)     AFE TX (0x48059400+)      RFIC0 (0x52008800)
-      |  DMA-банк SHARERAM 0x73100000     ЦАП 245,76 МГц          LO/PLL, микшер, PA
+   TXDFE (0x52080000, ports 0..3)     AFE TX (0x48059400+)      RFIC0 (0x52008800)
+      |  DMA bank SHARERAM 0x73100000     DAC 245.76 MHz          LO/PLL, mixer, PA
       v
-   TXBRP (0x52092000) / модулятор (0x52090000)  -- аппаратный поток для «обычного» режима
+   TXBRP (0x52092000) / modulator (0x52090000)  -- hardware stream for the "normal" mode
       |
       v
-   FEM / антенный переключатель (GPIO 0x5200C81x)  --> антенна
+   FEM / antenna switch (GPIO 0x5200C81x)  --> antenna
 ```
 
-### 3.1. Адреса блоков
+### 3.1. Block addresses
 
-| Блок | База / адрес | Назначение |
+| Block | Base / address | Purpose |
 |---|---|---|
-| TXDFE_TOP | `0x52080000` | верх TXDFE: маски IRQ (`+0x10/14`, `+0x24/28`, `+0x38/3c`), статус `+0x1c` (4 ниббла по путям) |
-| TXDFE DMA-канал | `0x52081000 + port*0x3000` | на порт: doorbell `+0x64`, подано `+0x68`, обработано `+0x6c`, буферы `+0x50..0x60`, режим `+0x78=0x80080080` |
-| TXDFE ring0/ring1 (регистры) | port2: ring0 `0x52087054`, ring1 `0x5208705c` | указатели колец порта (AP-view колец — в [02-memory.md](02-memory.md)) |
-| AFE TX | `0x48059400 + port*0x100` | ЦАП/аналог: ch0 `0x48059400`, ch2 `0x48059600`; включение `+0x10/00/14`, затем `+0x04/08/80/84=1` |
-| RFIC0 (SPI) | `0x52008800`, триггер `0x00A42001` | единственный живой RFIC модуля: PLL/LO, микшер, усиление, enable TX |
-| RFIC1 (SPI) | `0x52009000`, триггер `0x00A42021` | присутствует в таблице баз, но не populated — читается нулями |
-| таблица баз SPI | DTCM `0x2000284c` (AP `0x7120284c`) | `base(idx)=[0x2000284c+idx*4]`, `trig=0x00A42001\|idx<<5` |
-| FEM / GPIO | `0x5200C810/C814/C818/...` | PA/LNA/антенный переключатель 5,8 ГГц |
-| TP (RFC timed-strobe) | таймер `0x52000000`, окна B `0x52000800+0x800*i` | строб TX-затвора, START/STOP лейна, события по тактам 122,88 МГц |
-| TXBRP (канальный кодер) | `0x52092000` (+`0x52093000`) | кодер транспортного блока «обычного» режима; к сэмплам AMT/DMA отношения не имеет |
-| модулятор | `0x52090000` | аппаратный поток сэмплов «обычного» режима; своё кольцо заданий |
-| DMA-банк / SHARERAM | `0x73100000..0x731FFFFF` | источник I/Q для TXDFE-DMA (аппаратура видит только этот банк) |
-| управление пуском DSP/каналов | `0x50013000` (`+0xd8/dc` гейт), `0x500D0004/08`, `0x50013090/94` | релиз/такт каналов; `0x50013150..15f` (CP/TX release) **не трогать** `[проверено]` |
+| TXDFE_TOP | `0x52080000` | TXDFE top: IRQ masks (`+0x10/14`, `+0x24/28`, `+0x38/3c`), status `+0x1c` (4 nibbles per path) |
+| TXDFE DMA channel | `0x52081000 + port*0x3000` | per port: doorbell `+0x64`, submitted `+0x68`, processed `+0x6c`, buffers `+0x50..0x60`, mode `+0x78=0x80080080` |
+| TXDFE ring0/ring1 (registers) | port 2: ring0 `0x52087054`, ring1 `0x5208705c` | port ring pointers (AP-view rings — in [02-memory.md](02-memory.md)) |
+| AFE TX | `0x48059400 + port*0x100` | DAC/analog: ch0 `0x48059400`, ch2 `0x48059600`; enable `+0x10/00/14`, then `+0x04/08/80/84=1` |
+| RFIC0 (SPI) | `0x52008800`, trigger `0x00A42001` | the only live RFIC of the module: PLL/LO, mixer, gain, TX enable |
+| RFIC1 (SPI) | `0x52009000`, trigger `0x00A42021` | present in the base table but not populated — reads as zeros |
+| SPI base table | DTCM `0x2000284c` (AP `0x7120284c`) | `base(idx)=[0x2000284c+idx*4]`, `trig=0x00A42001\|idx<<5` |
+| FEM / GPIO | `0x5200C810/C814/C818/...` | PA/LNA/5.8 GHz antenna switch |
+| TP (RFC timed-strobe) | timer `0x52000000`, B windows `0x52000800+0x800*i` | TX gate strobe, lane START/STOP, events in 122.88 MHz ticks |
+| TXBRP (channel coder) | `0x52092000` (+`0x52093000`) | transport-block coder of the "normal" mode; unrelated to AMT/DMA samples |
+| modulator | `0x52090000` | hardware sample stream of the "normal" mode; its own task ring |
+| DMA bank / SHARERAM | `0x73100000..0x731FFFFF` | I/Q source for TXDFE-DMA (hardware sees only this bank) |
+| DSP/channel start control | `0x50013000` (`+0xd8/dc` gate), `0x500D0004/08`, `0x50013090/94` | channel release/clock; `0x50013150..15f` (CP/TX release) **do not touch** `[verified]` |
 
-### 3.2. Структура дескриптора TXDFE и NCO/AMT
+### 3.2. TXDFE descriptor structure and NCO/AMT
 
-- Дескриптор TXDFE — **144 Б (36 u32)**, кладётся в кольцо порта. Источник сэмплов задаётся словами:
-  `w8` бит31 — режим константы (I/Q прямо в `w8`); `w9` бит15 — SHARERAM-DMA, адрес в `w33/w34` =
-  `(addr−0x73100000)>>3`; иначе «обычный» аппаратный поток. Сборщик — `0x18508` (L1C), doorbell —
-  `0x18d64`. `[по коду]`
-- Формат сэмпла DMA: 4 Б = `I16 | Q16<<16`, физически значимы 12 бит со знаком; TXDFE заворачивает
-  отсчёты на ±1024 — держать |I|,|Q| < 1024. `[проверено]`
-- Ресемплер — `w12` (Q29 = `16·fs/247e6·2^29`); тракт поднимает до 122,88 МГц (7,68·16 = 15,36·8 =
-  30,72·4). Для 7,68 Мвыб/с `w12=0x0FEB6FE5`, 3 полуполосных каскада. `[проверено]`
-- NCO/AMT-структура: в режиме AMT сэмплы — константа I/Q из `w8`, сдвиг несущей — через NCO-поле
-  AMT-структуры (`0x71286C20`, шаг 1024 Гц). Подробно — в [02-memory.md](02-memory.md) и
-  [05-interfaces.md](05-interfaces.md).
+- The TXDFE descriptor is **144 B (36 u32)**, placed into the port ring. The sample source is set by
+  words: `w8` bit 31 — constant mode (I/Q right in `w8`); `w9` bit 15 — SHARERAM-DMA, address in
+  `w33/w34` = `(addr−0x73100000)>>3`; otherwise the "normal" hardware stream. Builder — `0x18508`
+  (L1C), doorbell — `0x18d64`. `[by code]`
+- DMA sample format: 4 B = `I16 | Q16<<16`, 12 signed bits are significant; TXDFE wraps samples at
+  ±1024 — keep |I|,|Q| < 1024. `[verified]`
+- Resampler — `w12` (Q29 = `16·fs/247e6·2^29`); the path runs up to 122.88 MHz (7.68·16 = 15.36·8 =
+  30.72·4). For 7.68 Msps `w12=0x0FEB6FE5`, 3 half-band stages. `[verified]`
+- NCO/AMT structure: in AMT mode the samples are the I/Q constant from `w8`, the carrier shift via the
+  NCO field of the AMT structure (`0x71286C20`, step 1024 Hz). Details — in [02-memory.md](02-memory.md)
+  and [05-interfaces.md](05-interfaces.md).
 
-## 4. Особенности O4 Lite против G3
+## 4. O4 Lite vs G3 specifics
 
-| Аспект | G3 (Goggles 3, za530_pro) | O4 Lite (модуль, 29696) |
+| Aspect | G3 (Goggles 3, za530_pro) | O4 Lite (module, 29696) |
 |---|---|---|
-| Число RFIC для 5,8 ГГц | RFIC1 (`0x52009000`), путь «5,8 → RFIC1» | **один RFIC — RFIC0** (`0x52008800`); RFIC1 не populated `[проверено]` |
-| Порт TXDFE 5,8 ГГц | порт 2 / lane 2 (doorbell `0x52087064`) | AMT-несущая идёт через **порт 0** (ring0 `0x7120b700`, doorbell `0x52081064`) `[проверено]` |
-| AFE-канал | ch2 (`0x48059600`) | AMT модуля включает **ch0** (`0x48059400`) `[проверено]` |
-| FEM / антенна | `0x5200C814 = 0x14/0x57` (другая ревизия) | `0x5200C814 = 0x05` при активной несущей; линии переключателя иные (DTCM-таблица пары `0x0d..0x1d`) `[проверено]` |
-| Адреса ring0/widx | ring0 `0x2000b700+port*0x480`, widx `0x2000bd88` (port2) | ring0 `0x2000b700+port*0x480`, widx = `0x2000b680+port*4` (port0 `0x7120b680`, port2 `0x7120b688`) `[проверено]` |
+| Number of RFICs for 5.8 GHz | RFIC1 (`0x52009000`), path "5.8 → RFIC1" | **one RFIC — RFIC0** (`0x52008800`); RFIC1 not populated `[verified]` |
+| TXDFE 5.8 GHz port | port 2 / lane 2 (doorbell `0x52087064`) | AMT carrier goes through **port 0** (ring0 `0x7120b700`, doorbell `0x52081064`) `[verified]` |
+| AFE channel | ch2 (`0x48059600`) | the module's AMT enables **ch0** (`0x48059400`) `[verified]` |
+| FEM / antenna | `0x5200C814 = 0x14/0x57` (another revision) | `0x5200C814 = 0x05` with an active carrier; switch lines differ (DTCM table pair `0x0d..0x1d`) `[verified]` |
+| ring0/widx addresses | ring0 `0x2000b700+port*0x480`, widx `0x2000bd88` (port 2) | ring0 `0x2000b700+port*0x480`, widx = `0x2000b680+port*4` (port 0 `0x7120b680`, port 2 `0x7120b688`) `[verified]` |
 
-Что унаследовано от G3: кодовый кластер TXDFE в L1C байт-идентичен G3 (сборщик `0x18508`, doorbell
-`0x18d64`, ISR `0x19040`, TOP-writer `0x19130`), сдвинут равномерно +0x270; формат 144-Б дескриптора,
-банк DMA `0x73100000`, упакованный 5-словный формат скан-слота — те же. `[по коду]`
+What is inherited from G3: the TXDFE code cluster in L1C is byte-identical to G3 (builder `0x18508`,
+doorbell `0x18d64`, ISR `0x19040`, TOP-writer `0x19130`), uniformly shifted by +0x270; the 144-B
+descriptor format, the DMA bank `0x73100000` and the packed 5-word scan-slot format are the same.
+`[by code]`
 
-На модуле 5,8 ГГц обслуживает RFIC0/порт0/AFE ch0; раскладка G3 (RFIC1/порт2/AFE ch2) к модулю
-не применима.
+On the module 5.8 GHz is served by RFIC0/port 0/AFE ch0; the G3 layout (RFIC1/port 2/AFE ch2) does
+not apply to the module.
 
-## 5. Кто чем управляет
+## 5. Who controls what
 
-- **Штатный поток AMT** (несущая/тест-режим): TM `0x602` enter + `0x603` tune → CP → IPC id `0x12` →
-  L1C. L1C-планировщик строит слоты по 1 мс и на первом слоте проводит включение RFIC0 (PLL `00=1F`,
-  страницы, enable `16=0F;10=07;16=6B`), AFE0, FEM, затем шлёт дескрипторы в TXDFE порт 0. Это
-  единственный путь, доказанно выводящий сигнал в эфир на модуле. `[проверено]`
-- **Штатный tune** (без Android): запись упакованных скан-слотов в L1C-DTCM (`0x7124418c/0x71244194`)
-  заставляет L1C перестраивать RFIC0 по списку NF (`0x71244220`); для фиксации канала нужен режим
-  удержания. `[проверено]` Формат — в [02-memory.md](02-memory.md) и [05-interfaces.md](05-interfaces.md).
-- **Путь своего сигнала** (NTSC/ЧМ): AP-модуль расширения (подключается через сервисный fastboot LK,
-  свой код в свободном ITCM `0x58000`) поднимает AMT штатно (`o4freq`), ставит в L1C стаб по
-  `0x73018028` (флаг `0x731C0637=1`), который на каждый дескриптор порта 0 переключает его в
-  SHARERAM-DMA из банка `0x73100000`, а задача AP наполняет кольцо слотами I/Q. Собственного
-  «хост → произвольный I/Q в TXDFE» в прошивке нет — тракт переиспользуется. `[проверено]` / `[по коду]`
+- **Standard AMT stream** (carrier/test mode): TM `0x602` enter + `0x603` tune → CP → IPC id `0x12` →
+  L1C. The L1C scheduler builds 1 ms slots and on the first slot performs the RFIC0 enable sequence
+  (PLL `00=1F`, pages, enable `16=0F;10=07;16=6B`), AFE0, FEM, then sends descriptors to TXDFE port 0.
+  This is the only path proven to put a signal on the air on the module. `[verified]`
+- **Standard tune** (no Android): writing packed scan slots to L1C DTCM (`0x7124418c/0x71244194`)
+  makes L1C retune RFIC0 over the NF list (`0x71244220`); a hold mode is needed to fix the channel.
+  `[verified]` Format — in [02-memory.md](02-memory.md) and [05-interfaces.md](05-interfaces.md).
+- **Path for your own signal** (NTSC/FM): the AP extension module (attached through the LK service
+  fastboot, own code in the free ITCM `0x58000`) brings AMT up in the standard way (`o4freq`), places
+  a stub in L1C at `0x73018028` (flag `0x731C0637=1`) which switches every port 0 descriptor to
+  SHARERAM-DMA from bank `0x73100000`, and the AP task fills the ring with I/Q slots. There is no
+  native "host → arbitrary I/Q to TXDFE" path in the firmware — the path is reused. `[verified]` /
+  `[by code]`
 
-Штатного хост-пути «произвольный поток I/Q → TXDFE» в L1C/L1C2 статически не найдено: сборка
-дескриптора+триггер достижимы только из бут-калибровки (IQ-cal/bringup, loopback); AMT/слот-планировщик
-управляют лишь селектором источника и скалярами DSP. `[по коду]`
+No standard host path "arbitrary I/Q stream → TXDFE" was found statically in L1C/L1C2: descriptor
+building + trigger are reachable only from boot calibration (IQ-cal/bringup, loopback); the
+AMT/slot scheduler only controls the source selector and DSP scalars. `[by code]`
 
-## 6. Каналы и частоты
+## 6. Channels and frequencies
 
-- Сетка O4: `NF = f − 3186,5 МГц`; `f = NF + 3186,5 МГц`. Сетка AMT кратна 0,5 МГц. `[проверено]`
-- Несущая `0x603` задаёт NF (u16). NF `0xA36` (2614) = **5800,5 МГц**; NF `0x9F6` (2550) ≈ 5736,5 МГц.
-- RaceBand (центры каналов) и как ложатся на сетку AMT (+0,5 МГц):
+- O4 grid: `NF = f − 3186.5 MHz`; `f = NF + 3186.5 MHz`. The AMT grid is a multiple of 0.5 MHz.
+  `[verified]`
+- The `0x603` carrier sets NF (u16). NF `0xA36` (2614) = **5800.5 MHz**; NF `0x9F6` (2550) ≈ 5736.5 MHz.
+- RaceBand (channel centers) and how they fall on the AMT grid (+0.5 MHz):
 
-| Канал | Центр, МГц | AMT (о4freq), МГц |
+| Channel | Center, MHz | AMT (o4freq), MHz |
 |---|---|---|
-| R1 | 5658 | 5658,5 |
-| R2 | 5695 | 5695,5 |
-| R3 | 5732 | 5732,5 |
-| R4 | 5769 | 5769,5 |
-| R5 | 5806 | 5806,5 |
-| R6 | 5843 | 5843,5 |
-| R7 | 5880 | 5880,5 |
-| R8 | 5917 | 5917,5 |
+| R1 | 5658 | 5658.5 |
+| R2 | 5695 | 5695.5 |
+| R3 | 5732 | 5732.5 |
+| R4 | 5769 | 5769.5 |
+| R5 | 5806 | 5806.5 |
+| R6 | 5843 | 5843.5 |
+| R7 | 5880 | 5880.5 |
+| R8 | 5917 | 5917.5 |
 
-- Рабочий диапазон `o4freq`: 5726–5873,5 МГц (`O4_MIN..O4_MAX`); ack `0x653` принимается и вне него
-  (R1 5658,5 и R7 5880,5 излучались), но это за пределами «обычного» O4. `[проверено]`
-- Калибровочная таблица L1C (Band-4) стоком покрывает узкий верхний диапазон от 5725,5 МГц
-  (check-адрес `0x71047254` = `0x0a8009eb`); расширение — правками из [06-firmware.md](06-firmware.md).
-- Частота boot-tune: после стоковой загрузки RFIC0 настроен на ≈**5737 МГц** (PLL `07=2e/06=28/05=27/
-  04=55`, lock), т.е. верхний диапазон несёт именно RFIC0. `[проверено]`
+- `o4freq` working range: 5726–5873.5 MHz (`O4_MIN..O4_MAX`); the `0x653` ack is accepted outside it
+  too (R1 5658.5 and R7 5880.5 were emitted), but that is outside "normal" O4. `[verified]`
+- The L1C calibration table (Band-4) in stock covers a narrow upper range from 5725.5 MHz (check
+  address `0x71047254` = `0x0a8009eb`); the extension is made by the changes in
+  [06-firmware.md](06-firmware.md).
+- Boot-tune frequency: after stock load RFIC0 is tuned to ≈**5737 MHz** (PLL `07=2e/06=28/05=27/04=55`,
+  lock), i.e. it is RFIC0 that carries the upper band. `[verified]`
 
-Детали несущей, подрежимов AMT и NCO — в [05-interfaces.md](05-interfaces.md) и [03-registers.md](03-registers.md).
+Details of the carrier, AMT submodes and NCO — in [05-interfaces.md](05-interfaces.md) and
+[03-registers.md](03-registers.md).
 
-Смежные разделы: [02-memory.md](02-memory.md), [03-registers.md](03-registers.md), [05-interfaces.md](05-interfaces.md), [06-firmware.md](06-firmware.md).
+Related sections: [02-memory.md](02-memory.md), [03-registers.md](03-registers.md),
+[05-interfaces.md](05-interfaces.md), [06-firmware.md](06-firmware.md).

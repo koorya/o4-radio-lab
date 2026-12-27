@@ -1,191 +1,195 @@
-# 04. Дескриптор TXDFE и DMA-режим подачи I/Q (29696)
+# 04. TXDFE descriptor and DMA I/Q feed mode (29696)
 
-144-байтный (36 слов) дескриптор TXDFE, его диалекты, DMA-режим подачи своих сэмплов из SHARERAM,
-кольцо слотов и отладочный стаб L1C, которым на модуле реализован непрерывный поток I/Q. Адреса
-регистров и счётчиков — в [03-registers.md](03-registers.md); карта банка DMA и буферов — в
-[02-memory.md](02-memory.md); несущая AMT и подрежимы — в [05-interfaces.md](05-interfaces.md);
-собственно сигнал NTSC и генератор — в [07-ntsc.md](07-ntsc.md).
+The 144-byte (36-word) TXDFE descriptor, its dialects, the DMA mode for feeding your own samples from
+SHARERAM, the slot ring and the L1C debug stub by which a continuous I/Q stream is implemented on the
+module. Register and counter addresses — in [03-registers.md](03-registers.md); DMA bank and buffer map —
+in [02-memory.md](02-memory.md); AMT carrier and submodes — in [05-interfaces.md](05-interfaces.md);
+the NTSC signal itself and generator — in [07-ntsc.md](07-ntsc.md).
 
-Статусные пометки: `[проверено]` — на модуле/в эфире; `[по коду]` — статический разбор образов;
-`[модель]` — QEMU/численная модель; `[гипотеза]` — не подтверждено. Легенда — в [README.md](README.md).
+Status marks: `[verified]` — on the module/on the air; `[by code]` — static analysis of images;
+`[model]` — QEMU/numerical model; `[hypothesis]` — not confirmed. Legend — in [README.md](README.md).
 
-Дескриптор кладётся в слот кольца ring0 = `0x7120b700 + port*0x480 + (widx&7)*0x90` (36 слов LE);
-после всех слов — doorbell `+0x64` = число дескрипторов. Тик 1 мс, 1000 слотов/с.
+The descriptor is placed into a ring0 slot = `0x7120b700 + port*0x480 + (widx&7)*0x90` (36 LE words);
+after all words — doorbell `+0x64` = number of descriptors. Tick 1 ms, 1000 slots/s.
 
 ---
 
-## 1. 144-Б дескриптор: слова w0–w35
+## 1. 144-byte descriptor: words w0–w35
 
-Ниже — средний слот непрерывной посылки (bw3, 7,68 Мвыб/с, живой снимок AMT на порту 0). Слова,
-несущественные для подачи, опущены; остальные берутся из снимка.
+Below is a middle slot of a continuous burst (bw3, 7.68 Msps, live AMT snapshot on port 0). Words
+irrelevant for feeding are omitted; the rest are taken from the snapshot.
 
-| Слово | Пример (AMT const) | Поля / смысл |
+| Word | Example (AMT const) | Fields / meaning |
 |---|---|---|
-| **w0** | `00280024` | `[31]` начало посылки, `[30]` конец, CP; `0x..0024` из снимка |
-| **w1** | `54038000` | код символа/число символов и каскады (см. §3) |
+| **w0** | `00280024` | `[31]` burst start, `[30]` end, CP; `0x..0024` from the snapshot |
+| **w1** | `54038000` | symbol code/number of symbols and stages (see §3) |
 | w6 | `00001000` | seg0 valid |
-| **w7** | `0e000000` | `[24]` начало, `[23]` конец, `[22:16]` interp-delay; биты 27:25 = 111 у константы |
-| **w8** | `810e010e` | `[31]` режим константы, `[11:0]` I, `[27:16]` Q (= `0x10E`); `0` в режиме памяти |
-| **w9** | `80000005` | `[31]` burst_en, **`[15]` SHARERAM-DMA**, `[14]` субканал/порт≥2, rate2, режим |
-| w10 | `05780578` | дефолты фильтра |
-| **w11** | `80000578` | `[29:24]` rate2+1, `[23:12]` хвост 0x16, `[11:0]` = `0x578` |
-| **w12** | `0feb6fe5` | ресемплер Q29 (частота выборки, см. §3) |
-| w14 | `0` | слово NCO (в T1-тоне `0x02000000`) |
-| **w16** | `b80f6280` | `[21:16]` маска каскадов (HB), биты 29/13; bypass DPD/CFR/IQMC/DCOC |
-| w28 | `23800800` | report_en = 0 (кольцо статуса не переполняется) |
-| **w33/w34** | `64000000` / `0` | `[17:0]` = `(адрес−0x73100000)>>3` (qword-смещение банка) |
-| **w35** | `00001e00` | `[31:24]` тег = `widx&0xff`, `[17:0]` число отсчётов (7680 здесь) |
+| **w7** | `0e000000` | `[24]` start, `[23]` end, `[22:16]` interp-delay; bits 27:25 = 111 for a constant |
+| **w8** | `810e010e` | `[31]` constant mode, `[11:0]` I, `[27:16]` Q (= `0x10E`); `0` in memory mode |
+| **w9** | `80000005` | `[31]` burst_en, **`[15]` SHARERAM-DMA**, `[14]` subchannel/port≥2, rate2, mode |
+| w10 | `05780578` | filter defaults |
+| **w11** | `80000578` | `[29:24]` rate2+1, `[23:12]` tail 0x16, `[11:0]` = `0x578` |
+| **w12** | `0feb6fe5` | resampler Q29 (sample rate, see §3) |
+| w14 | `0` | NCO word (in a T1 tone `0x02000000`) |
+| **w16** | `b80f6280` | `[21:16]` stage mask (HB), bits 29/13; bypass DPD/CFR/IQMC/DCOC |
+| w28 | `23800800` | report_en = 0 (status ring does not overflow) |
+| **w33/w34** | `64000000` / `0` | `[17:0]` = `(addr−0x73100000)>>3` (qword offset in the bank) |
+| **w35** | `00001e00` | `[31:24]` tag = `widx&0xff`, `[17:0]` number of samples (7680 here) |
 
-- Начало и конец посылки кодируются **в двух словах сразу**: `w0` (биты 31/30) и `w7` (биты 24/23);
-  у конца ещё `w11[23:12]=0x16`. В прошлых версиях читали только `w7`. `[по коду]`
-- Хвостовой дескриптор — копия основного, с изменёнными `w1`/`w7`/`w9`/`w16`/`w35` (см. §4). `[по коду]`
-
----
-
-## 2. Диалекты дескриптора
-
-Одна 144-Б структура, но собирается тремя способами с разной раскладкой — слово к слову их сравнивать нельзя.
-
-| Диалект | Как строится | Источник сэмплов | Статус |
-|---|---|---|---|
-| **стоковый AMT** | упаковщик `0x18508` (`bfi` из конфиг-структуры) | константа I/Q в `w8` (бит 31) | `[проверено]` (несущая) |
-| **earlynerd** | самодостаточные 36 слов прямо в кольцо | DMA задан в словах: `w9[15]`, `w33/w34`, `w12` | `[проверено]` на G3 |
-| **наш (стаб)** | стоковый AMT-дескриптор, переведённый стабом в DMA при подаче | банк `0x73100000` | `[проверено]` в эфире |
-
-- **Совпадает:** 144 Б / 36 слов, поля `w33/w34 = (addr−0x73100000)>>3`, `(rate2+1)&0x1f` в `w11`,
-  report_en = 0 (`w28 = 0x..800800`). Стоковый строитель банка (b `0x3ff58`/`0x40350`) и earlynerd
-  считают qword-адрес одинаково. `[по коду]`/`[модель]`
-- **Отличается:** earlynerd несёт `w1=(6<<28)|(4<<24)|(N<<14)`, `w9=0x80008195` (mode 0x15),
-  `w12=0x20000000` (ресемплер = 1,0, 4 каскада → 15,4375); стоковый 15,36 использует 3 каскада и
-  `w12=0x0feb6fe5`. Оба дают поток, различается частота выборки (§3). `[по коду]`/`[модель]`
-- **Наш** дескриптор = снимок AMT, у которого стаб снимает бит константы (`w8=0`), ставит DMA (`w9[15]`),
-  правит каскады/rate и адрес. Слова для 15,36 прочитаны из ring0 живьём: `w1=6303C000`, `w7=00080000`,
-  `w9=80008185`, `w11=87000578`, `w12=0FEB6FE5`, `w16=B81F4280`, `w35=..003C00`. `[проверено]`
-- M1-дескриптор (стоковый AMT с флипнутым битом DMA) **не давал тона**: источник DMA не был подключён
-  (нужен селектор `0x7305381c` / байт cfg+0x111). earlynerd-дескриптор от селектора не зависит — DMA
-  задан в самом дескрипторе. Поэтому рабочий путь — earlynerd/стаб, а не доведение M1. `[по коду]`
+- Burst start and end are encoded **in two words at once**: `w0` (bits 31/30) and `w7` (bits 24/23);
+  for the end also `w11[23:12]=0x16`. Earlier versions read only `w7`. `[by code]`
+- The tail descriptor is a copy of the main one with changed `w1`/`w7`/`w9`/`w16`/`w35` (see §4). `[by code]`
 
 ---
 
-## 3. Частота выборки
+## 2. Descriptor dialects
 
-Тракт поднимает частоту до 122,88 МГц: `7,68·16 = 15,36·8 = 30,72·4 = 122,88`. Затем ресемплер
-`w12 = 16·rate/247 МГц·2²⁹ = 0x0FEB6FE5` (для 7,68 и 15,36 со стоковыми 3 каскадами). `[по коду]`/`[модель]`
+One 144-B structure, but assembled in three ways with different layouts — they cannot be compared word
+by word.
 
-| Слово | 7,68 Мвыб/с | 15,36 Мвыб/с | Смысл |
+| Dialect | How it is built | Sample source | Status |
 |---|---|---|---|
-| w1 | `5403C000` | `6303C000` | 15 символов × 1024, число каскадов |
-| w7 (средний) | `00040000` | `00080000` | interp-delay 4 / 8 |
+| **stock AMT** | packer `0x18508` (`bfi` from a config structure) | I/Q constant in `w8` (bit 31) | `[verified]` (carrier) |
+| **earlynerd** | self-contained 36 words straight into the ring | DMA set in the words: `w9[15]`, `w33/w34`, `w12` | `[verified]` on G3 |
+| **ours (stub)** | stock AMT descriptor converted to DMA by the stub at feed time | bank `0x73100000` | `[verified]` on the air |
+
+- **Matching:** 144 B / 36 words, fields `w33/w34 = (addr−0x73100000)>>3`, `(rate2+1)&0x1f` in `w11`,
+  report_en = 0 (`w28 = 0x..800800`). The stock bank builder (b `0x3ff58`/`0x40350`) and earlynerd
+  compute the qword address the same way. `[by code]`/`[model]`
+- **Different:** earlynerd carries `w1=(6<<28)|(4<<24)|(N<<14)`, `w9=0x80008195` (mode 0x15),
+  `w12=0x20000000` (resampler = 1.0, 4 stages → 15.4375); the stock 15.36 uses 3 stages and
+  `w12=0x0feb6fe5`. Both produce a stream, the sample rate differs (§3). `[by code]`/`[model]`
+- **Ours** descriptor = AMT snapshot from which the stub clears the constant bit (`w8=0`), sets DMA
+  (`w9[15]`), adjusts the stages/rate and the address. Words for 15.36 read live from ring0: `w1=6303C000`,
+  `w7=00080000`, `w9=80008185`, `w11=87000578`, `w12=0FEB6FE5`, `w16=B81F4280`, `w35=..003C00`. `[verified]`
+- The M1 descriptor (stock AMT with the DMA bit flipped) **gave no tone**: the DMA source was not
+  connected (the selector `0x7305381c` / cfg+0x111 byte is needed). The earlynerd descriptor does not
+  depend on the selector — DMA is set in the descriptor itself. That is why the working path is
+  earlynerd/stub rather than finishing M1. `[by code]`
+
+---
+
+## 3. Sample rate
+
+The path runs the rate up to 122.88 MHz: `7.68·16 = 15.36·8 = 30.72·4 = 122.88`. Then the resampler
+`w12 = 16·rate/247 MHz·2²⁹ = 0x0FEB6FE5` (for 7.68 and 15.36 with the stock 3 stages). `[by code]`/`[model]`
+
+| Word | 7.68 Msps | 15.36 Msps | Meaning |
+|---|---|---|---|
+| w1 | `5403C000` | `6303C000` | 15 symbols × 1024, number of stages |
+| w7 (middle) | `00040000` | `00080000` | interp-delay 4 / 8 |
 | w9 | `80008305` | `80008185` | DMA, rate `0xc` / rate2 = 6 |
-| w11[29:24] | `0d` | `07` | rate2+1; `[11:0]=578` не трогать |
-| w12 | `0FEB6FE5` | `0FEB6FE5` | **не меняется** |
-| w16[21:16] | `0F` | `1F` | маска каскадов; бит 13 снять |
-| w35[17:0] | `1E00` (7680) | `3C00` (15360) | число отсчётов на слот |
+| w11[29:24] | `0d` | `07` | rate2+1; do not touch `[11:0]=578` |
+| w12 | `0FEB6FE5` | `0FEB6FE5` | **unchanged** |
+| w16[21:16] | `0F` | `1F` | stage mask; clear bit 13 |
+| w35[17:0] | `1E00` (7680) | `3C00` (15360) | samples per slot |
 
-- **Почему 4 каскада дают 15,399.** В постановке `w12 = 0x1FEB6FE5` — это 15,39875 Мвыб/с (слот кончается
-  на 2,5 мкс раньше каждую миллисекунду). Корректное 4-каскадное слово — `0x1FD6DFCA`. Сток для 15,36
-  убирает один полуполосный каскад (3 каскада) и **оставляет** `0x0FEB6FE5`. `[модель]`
-- Частота выборки подтверждена живьём: период 1 мс, ровный синус внутри слота, уход 1,2 ppm
-  (для тона 15,36 — −1,2 ppm, для ЧМ NTSC — +1,2 ppm: знак не унифицирован).
-  На 7,68: 87 с и 43 с без лагов; на 15,36: 188 с, 1000,0 слота/с, `L0`. `[проверено]`
-- **Полоса тракта ±3,5 МГц** [проверено] (по захвату R5a тракт ровный ±3 дБ до ±3,5 МГц, дальше — шум).
-  На ±6,5 МГц данных нет. `[гипотеза]`
+- **Why 4 stages give 15.399.** With `w12 = 0x1FEB6FE5` the rate is 15.39875 Msps (the slot ends 2.5 µs
+  early every millisecond). The correct 4-stage word is `0x1FD6DFCA`. Stock for 15.36 removes one
+  half-band stage (3 stages) and **keeps** `0x0FEB6FE5`. `[model]`
+- The sample rate is confirmed live: 1 ms period, a smooth sine inside the slot, 1.2 ppm drift
+  (for the 15.36 tone — −1.2 ppm, for FM NTSC — +1.2 ppm: the sign is not unified).
+  At 7.68: 87 s and 43 s without lags; at 15.36: 188 s, 1000.0 slots/s, `L0`. `[verified]`
+- **Path bandwidth ±3.5 MHz** [verified] (from the R5a capture the path is flat ±3 dB up to ±3.5 MHz,
+  beyond that — noise). No data at ±6.5 MHz. `[hypothesis]`
 
 ---
 
-## 4. Первый/средний/последний слот и хвост
+## 4. First/middle/last slot and tail
 
-Непрерывная посылка = «первый» дескриптор, много «средних», «последний» + хвост. На каждую 1 мс один
-дескриптор и один START; STOP только в конце. `[по коду]`/`[проверено]`
+A continuous burst = a "first" descriptor, many "middle" ones, a "last" + tail. Every 1 ms one
+descriptor and one START; STOP only at the end. `[by code]`/`[verified]`
 
-| Слот | w0 | w7 | w11 | doorbell |
+| Slot | w0 | w7 | w11 | doorbell |
 |---|---|---|---|---|
-| первый (0xb5) | `80..` (бит 31) | `0f000000` | `80000578` | 1 |
-| средний (0xb6) | `00..` | `0e000000` | `80000578` | 1 |
-| последний (0xb7) | `40..` (бит 30) | `0e800000` | `80016578` | 2 |
-| хвост | `40..` | `0f800000` | `80016578` | (в тех же 2) |
+| first (0xb5) | `80..` (bit 31) | `0f000000` | `80000578` | 1 |
+| middle (0xb6) | `00..` | `0e000000` | `80000578` | 1 |
+| last (0xb7) | `40..` (bit 30) | `0e800000` | `80016578` | 2 |
+| tail | `40..` | `0f800000` | `80016578` | (in the same 2) |
 
-- Хвост (`mk_tail`): копия основного; `w1 = 54004000`/`63004000` (1×512/1024), `w7 |= начало|конец`,
-  `w9 &= ~(бит31|бит15|бит14|бит5)` → `00000305`/`00000185`, `w16 |= бит15`, `w35 = (0x2a<<18)|длина`,
-  тег `0x00a8`. `[по коду]`/`[модель]`
-- Хвост посылки **на железе не проверен**: за всё время посылка была одна и не заканчивалась. `[по коду]`
-- doorbell — число новых дескрипторов (1 обычно, 2 с хвостом). widx растёт **до** заполнения слота;
-  готовность слота = тег в `w35` равен `(widx−1)&0xff`. `[по коду]`/`[проверено]`
-
----
-
-## 5. Кольцо и синхронизация
-
-- **Кольцо: 4 слота по `0xF000` Б** в банке: `0x73100000`, `0x7310F000`, `0x7311E000`, `0x7312D000`
-  (конец `0x7313BFFF`). NSLOT = 4, LEAD = 2. `[проверено]`
-- **Правило LEAD.** Последние два выданных слота ещё в очереди или в эфире, свободны только два.
-  LEAD = 3 затёр бы играющий слот. Проверенный устойчивый вариант — кольцо на 8 слотов (C8) до
-  `0x7313BFFF`, запас 6 мс. `[проверено]`
-- **Стаб `0x7313E000`** — 228 Б (`stub_fm.c`/`stub_fm.h`), позиционно-независимый; замена 10 Б по
-  `0x73018028`: `movw/movt ip; bx ip`. Отладочный вызов L1C (s `0x73018028`) штатно печатает дескриптор;
-  флаг `0x731C0637 = 1` включает его на каждый дескриптор порта 0, до doorbell. `[проверено]`
-- **CTL `0x732F0000`:** `mode=2` (DMA), `base`, `period=61440` (4×15360). Поля — в
-  [03-registers.md](03-registers.md). `[проверено]`
-- **Флаг `0x731C0637 = 1` каждый тик** — tune (`o4freq`) его сбрасывает, поэтому AP-модуль расширения
-  переписывает его каждую 1 мс. `[проверено]`
-- **Порядок:** стаб и CTL на 14-й секунде → tune (`o4freq R5`) → посылка. Если AMT уже идёт, его надо
-  остановить и запустить заново. `[проверено]`
-- **Что делает стаб:** на каждый дескриптор порта 0, если он из константы, переводит всю посылку (первый,
-  средний, последний, хвост) в DMA-вид: снимает бит константы, ставит DMA, правит каскады/rate/маску,
-  ведёт `pos` по кольцу (`+7680`/`+15360`, заворот по `period`), подставляет адрес в `w33/w34`. Правка
-  действует до doorbell, без гонки с AP. `[проверено]`/`[по коду]`
+- Tail (`mk_tail`): a copy of the main one; `w1 = 54004000`/`63004000` (1×512/1024), `w7 |= start|end`,
+  `w9 &= ~(bit31|bit15|bit14|bit5)` → `00000305`/`00000185`, `w16 |= bit15`, `w35 = (0x2a<<18)|length`,
+  tag `0x00a8`. `[by code]`/`[model]`
+- The burst tail **has not been verified on hardware**: during the whole time the burst was a single one
+  and never ended. `[by code]`
+- doorbell — number of new descriptors (1 normally, 2 with a tail). widx grows **before** the slot is
+  filled; slot readiness = the tag in `w35` equals `(widx−1)&0xff`. `[by code]`/`[verified]`
 
 ---
 
-## 6. Протокол DMA
+## 5. Ring and synchronization
 
-- **Банк `0x73100000..0x731FFFFF`** (1 МиБ) — единственное окно, которое видит TXDFE-DMA; запись выше
-  читается как мусор шины. `[по коду]`
-- **Формат отсчёта:** 4 байта = `(uint16)I | Q<<16` (I в младшем слове). Значимы 12 бит со знаком
-  (`−2048..+2047`). `[по коду]`/`[проверено]`
-- **Выравнивание:** адрес кратен 8 (qword); `w33/w34 = (адрес−0x73100000)>>3`. `[по коду]`
-- **Заворот на ±1024** [проверено]: уровни до 968 растут линейно, выше идут вниз как `2048−x`. Любые свои
-  I/Q держать по модулю ниже 1024 (пик снижен 1800→900). Где происходит заворот (до интерполятора или
-  после), не установлено. `[гипотеза]`
-- **Поток:** тик 1 мс, **15360 отсчётов/слот** (15,36 Мвыб/с) или 7680 (7,68), **1000 слотов/с**. Банк
-  даёт 61 МБ/с (15,36) — вдвое меньше стокового режима 30,72 Мвыб/с. `[проверено]`
-- Фаза на стыке кольца должна быть непрерывной (для ЧМ аккумулятор фазы между слотами не сбрасывается).
+- **Ring: 4 slots of `0xF000` B** in the bank: `0x73100000`, `0x7310F000`, `0x7311E000`, `0x7312D000`
+  (end `0x7313BFFF`). NSLOT = 4, LEAD = 2. `[verified]`
+- **LEAD rule.** The last two issued slots are still queued or on the air, only two are free. LEAD = 3
+  would overwrite the playing slot. The proven stable variant is an 8-slot ring (C8) up to `0x7313BFFF`,
+  a 6 ms margin. `[verified]`
+- **Stub `0x7313E000`** — 228 B (`stub_fm.c`/`stub_fm.h`), position-independent; 10 B replacement at
+  `0x73018028`: `movw/movt ip; bx ip`. The L1C debug call (s `0x73018028`) normally prints the
+  descriptor; flag `0x731C0637 = 1` enables it for every port 0 descriptor, before the doorbell. `[verified]`
+- **CTL `0x732F0000`:** `mode=2` (DMA), `base`, `period=61440` (4×15360). Fields — in
+  [03-registers.md](03-registers.md). `[verified]`
+- **Flag `0x731C0637 = 1` every tick** — tune (`o4freq`) clears it, so the AP extension module rewrites
+  it every 1 ms. `[verified]`
+- **Order:** stub and CTL on the 14th second → tune (`o4freq R5`) → burst. If AMT is already running, it
+  must be stopped and restarted. `[verified]`
+- **What the stub does:** on every port 0 descriptor, if it is a constant one, converts the whole burst
+  (first, middle, last, tail) to the DMA form: clears the constant bit, sets DMA, adjusts
+  stages/rate/mask, advances `pos` along the ring (`+7680`/`+15360`, wraps by `period`), puts the
+  address in `w33/w34`. The edit takes effect before the doorbell, with no race with AP. `[verified]`/`[by code]`
 
 ---
 
-## 7. Тайминги и ограничения AP-задачи
+## 6. DMA protocol
 
-| Параметр | Значение | Статус |
+- **Bank `0x73100000..0x731FFFFF`** (1 MiB) is the only window TXDFE-DMA sees; a write above it reads
+  as bus garbage. `[by code]`
+- **Sample format:** 4 bytes = `(uint16)I | Q<<16` (I in the low word). 12 signed bits are significant
+  (`−2048..+2047`). `[by code]`/`[verified]`
+- **Alignment:** address is a multiple of 8 (qword); `w33/w34 = (addr−0x73100000)>>3`. `[by code]`
+- **±1024 wraparound** [verified]: levels up to 968 grow linearly, above that they go down as `2048−x`.
+  Keep any own I/Q below 1024 in magnitude (the peak was reduced 1800→900). Where the wraparound
+  happens (before or after the interpolator) is not established. `[hypothesis]`
+- **Stream:** tick 1 ms, **15360 samples/slot** (15.36 Msps) or 7680 (7.68), **1000 slots/s**. The bank
+  gives 61 MB/s (15.36) — half of the stock 30.72 Msps mode. `[verified]`
+- The phase at the ring seam must be continuous (for FM the phase accumulator is not reset between
+  slots).
+
+---
+
+## 7. AP task timing and limits
+
+| Parameter | Value | Status |
 |---|---|---|
-| Бюджет на слот | **624 000 тактов** (1 мс) | `[проверено]` |
-| ЧМ-тон 15,36 | среднее 86,5 тыс. (14 %), макс. 164 тыс. (26 %) | `[проверено]` |
-| ЧМ NTSC-карта 15,36 | среднее 107 тыс., макс. 229 тыс. (37 %) | `[проверено]` |
-| NTSC-таблица R5 | макс. 194 тыс. (31 %) | `[проверено]` |
-| LEAD | ≤ 2 (последние 2 слота заняты) | `[проверено]` |
+| Budget per slot | **624 000 clocks** (1 ms) | `[verified]` |
+| FM tone 15.36 | average 86.5 thousand (14 %), max 164 thousand (26 %) | `[verified]` |
+| FM NTSC card 15.36 | average 107 thousand, max 229 thousand (37 %) | `[verified]` |
+| NTSC card R5 | max 194 thousand (31 %) | `[verified]` |
+| LEAD | ≤ 2 (the last 2 slots are busy) | `[verified]` |
 
-- **`VTASK_DELAY(1)` обязателен каждый тик.** Без него (контрольная сборка `NOYIELD`) радио падает
-  через ~5 с, даже когда генератор успевает. Нельзя занимать CPU AP. `[проверено]`
-- **Почему падало радио:** задача модуля расширения не отдавала процессор — генерация слота ~1,3 мс при
-  бюджете 1 мс, внутренний `while` не заканчивался и `VTASK_DELAY` не вызывался. Исправлено: строка
-  считается один раз, слоты копируются блоками `ldm/stm`, за тик не больше LEAD слотов, `VTASK_DELAY(1)`
-  всегда, при опоздании — пересинхронизация и счётчик лагов. Второй дефект (заворот ±1024, §6) исправлен
-  снижением пика. После этого — 481 с непрерывно, лагов 0. `[проверено]`
+- **`VTASK_DELAY(1)` is mandatory every tick.** Without it (control build `NOYIELD`) the radio crashes
+  in ~5 s, even when the generator keeps up. Do not hog the AP CPU. `[verified]`
+- **Why the radio crashed:** the extension module task did not yield the CPU — slot generation took
+  ~1.3 ms against a 1 ms budget, the inner `while` never ended and `VTASK_DELAY` was not called. Fixed:
+  the line is computed once, slots are copied in `ldm/stm` blocks, no more than LEAD slots per tick,
+  `VTASK_DELAY(1)` always, on overrun — resync and a lag counter. The second defect (±1024 wraparound,
+  §6) was fixed by lowering the peak. After that — 481 s continuously, 0 lags. `[verified]`
 
 ---
 
-## 8. Как проверить, что поток идёт
+## 8. How to check that the stream is running
 
-| Признак | Значение | Статус |
+| Sign | Value | Status |
 |---|---|---|
-| `+0x6c` (обработано дескрипторов) | растёт на **1000/с** | `[проверено]` |
-| `0x5208001c` (IRQ TXDFE) | `irq = 0` (нет underrun/early-STOP) | `[проверено]` |
-| лог модуля расширения `L` | `L0` (лагов нет) | `[проверено]` |
-| очередь `+0x68 − +0x6c` | 2 дескриптора | `[проверено]` |
+| `+0x6c` (processed descriptors) | grows by **1000/s** | `[verified]` |
+| `0x5208001c` (TXDFE IRQ) | `irq = 0` (no underrun/early-STOP) | `[verified]` |
+| extension module log `L` | `L0` (no lags) | `[verified]` |
+| queue `+0x68 − +0x6c` | 2 descriptors | `[verified]` |
 
-Адреса счётчиков и маски IRQ — в [03-registers.md](03-registers.md). Параметры сигнала — в
+Counter addresses and IRQ masks — in [03-registers.md](03-registers.md). Signal parameters — in
 [07-ntsc.md](07-ntsc.md).
 
 ---
 
-Смежные разделы: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
+Related sections: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
 [03-registers.md](03-registers.md), [05-interfaces.md](05-interfaces.md), [07-ntsc.md](07-ntsc.md).

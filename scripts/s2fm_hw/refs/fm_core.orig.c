@@ -1,6 +1,6 @@
-/* fm_core.c : целочисленный ЧМ NTSC-M 525i для AP-хука. 15.36 Мвыб/с, строка 976 отсчётов, слот 15360.
- * Вставляется в hook_*.c вместо line_setup/fill_slot; card.h прежний (s2r5), fm_tab.h делает gen_fm.py --emit-h.
- * НА ЖЕЛЕЗЕ НЕ ПРОВЕРЕНО. */
+/* fm_core.c : integer FM NTSC-M 525i for the AP hook. 15.36 Msps, line 976 samples, slot 15360.
+ * Goes into hook_*.c in place of line_setup/fill_slot; card.h is unchanged (s2r5), fm_tab.h is produced by gen_fm.py --emit-h.
+ * NOT TESTED ON HARDWARE. */
 #include <stdint.h>
 #include "card.h"
 #include "fm_tab.h"
@@ -8,8 +8,8 @@
 #define HALF_S 488u
 #define SLOT_S 15360u
 
-static uint32_t *g_inc;                 /* приращения фазы строки, 976 слов. Буфер ОБЯЗАН быть в DTCM: .bss хука (0x61180000) некэшируемая */
-static uint32_t g_li, g_pos, g_ph;      /* строка 0..524, позиция в ней, аккумулятор фазы (не сбрасывать!) */
+static uint32_t *g_inc;                 /* phase increments of the line, 976 words. The buffer MUST be in DTCM: the hook .bss (0x61180000) is non-cacheable */
+static uint32_t g_li, g_pos, g_ph;      /* line 0..524, position within it, phase accumulator (do not reset!) */
 
 static inline uint32_t *fill(uint32_t *d, uint32_t v, uint32_t n)
 {
@@ -17,7 +17,7 @@ static inline uint32_t *fill(uint32_t *d, uint32_t v, uint32_t n)
     while (n--) *d++ = v;
     return d;
 }
-/* импульс на полустроке k (0..524) своего поля: 0..5 и 12..17 уравнивающие, 6..11 широкие, дальше строчные */
+/* pulse at half-line k (0..524) of its field: 0..5 and 12..17 equalizing, 6..11 broad, then line sync */
 static uint32_t pulse_len(uint32_t k, uint32_t second_half)
 {
     if (k < 18u) return (k >= 6u && k < 12u) ? 416u : 35u;
@@ -27,7 +27,7 @@ static void line_build(uint32_t li)
 {
     const uint32_t S = fm_inc[0], B = fm_inc[1];
     uint32_t h = 2u * li, *d = g_inc;
-    uint32_t r = li >= 284u ? li - 284u : li - 21u;               /* строка таблицы, >= 240 -> нет картинки */
+    uint32_t r = li >= 284u ? li - 284u : li - 21u;               /* test card row, >= 240 -> no picture */
     if (r < 240u) {
         d = fill(d, S, 72u); d = fill(d, B, 74u);
         const uint8_t *s = card_rle + card_tab[22u + 2u * r];
@@ -36,7 +36,7 @@ static void line_build(uint32_t li)
             uint32_t c = *s++; n = c & 15u; if (!n) n = *s++;
             if (skip) { uint32_t k = n < skip ? n : skip; skip -= k; n -= k; if (!n) continue; }
             uint32_t w = fm_inc[c >> 4];
-            if (left != 404u) d[-1] = (uint32_t)(((int32_t)v >> 1) + ((int32_t)w >> 1));   /* середина перехода */
+            if (left != 404u) d[-1] = (uint32_t)(((int32_t)v >> 1) + ((int32_t)w >> 1));   /* midpoint of the transition */
             v = w; if (n > left) n = left;
             left -= n; d = fill(d, v, 2u * n);
         }
@@ -62,7 +62,7 @@ static uint32_t fm_run(volatile uint32_t *dst, const uint32_t *inc, uint32_t n, 
     while (n--) { ph += *inc++; *dst++ = lut[ph >> sh]; }
     return ph;
 }
-/* buf - массив uint32_t[976] на стеке задачи (stack_size 0x1000 -> 0x2000), проверить в логе, что адрес 0x2000xxxx..0x2006xxxx */
+/* buf is a uint32_t[976] array on the task stack (stack_size 0x1000 -> 0x2000); check in the log that the address is 0x2000xxxx..0x2006xxxx */
 static void fm_init(uint32_t *buf) { g_inc = buf; g_li = 0u; g_pos = 0u; g_ph = 0u; line_build(0u); }
 static void fill_slot_fm(volatile uint32_t *b)
 {

@@ -6,4 +6,4 @@ for s in range(66):
     h=2166136261
     for x in w[s*15360:(s+1)*15360].tolist(): h=((h^x)*16777619)&0xffffffff
     ok+= f'{h:08x}'==L[s]
-print('слотов совпало',ok,'из 66; отсчётов',66*15360)
+print('slots matched',ok,'of 66; samples',66*15360)

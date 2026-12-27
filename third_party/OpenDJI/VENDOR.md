@@ -1,25 +1,25 @@
-# OpenDJI — вендоренный снимок
+# OpenDJI — vendored snapshot
 
-- **Оригинал:** https://github.com/LAP87/OpenDJI
-- **Коммит:** `8ea7f4bda79d442f406f549ee07e018b128dc46a` (2026-12-24)
-- **Лицензия:** MIT (`LICENSE`).
-- **Снимок:** рабочее дерево коммита без `.git`, `__pycache__` и `findings/reversing/`
-  (исключён: ~200 МБ бинарных дампов реверса, методике не нужны). Остальное дерево — как в коммите.
+- **Original:** https://github.com/LAP87/OpenDJI
+- **Commit:** `8ea7f4bda79d442f406f549ee07e018b128dc46a` (2026-12-24)
+- **License:** MIT (`LICENSE`).
+- **Snapshot:** the commit's working tree without `.git`, `__pycache__` and `findings/reversing/`
+  (excluded: ~200 MB of reverse-engineering binary dumps, not needed for the methodology). The rest of the tree is as in the commit.
 
-Ссылки внутри документации OpenDJI на `../reversing/...` в этом снимке не разрешаются — это следствие
-исключения; на методику не влияет.
+Links inside the OpenDJI documentation to `../reversing/...` do not resolve in this snapshot — a consequence
+of the exclusion; it does not affect the methodology.
 
-## Зачем нужен методике
+## Why needed for the methodology
 
-Справочник и образцы, на которых построены форматы и процедуры методики (наши скрипты —
-собственные реализации, код OpenDJI не импортируется):
+Reference and samples on which the methodology's formats and procedures are built (our scripts are our
+own implementations, OpenDJI code is not imported):
 
-- `findings/sdr/sparrow2-container-encryption.md` — формат контейнера IM*H и схема шифрования
-  TBIE/TKIE/FCIE (→ `reference/06-firmware.md`, `scripts/s2decrypt/unwrap.py`);
-- `findings/sdr/sparrow2-firmware-map.md`, `findings/sdr/tx-path.md` — карта прошивки Sparrow2 и
-  TX-тракт (→ `reference/01-platform.md`, `03-registers.md`);
-- `findings/o4/` — устройство O4 Air Unit;
-- `sdr/s2_ap_bringup.py`, `sdr/s2_ap_hook.c` — паттерн AP-хука и Band-4 патчей на G3
+- `findings/sdr/sparrow2-container-encryption.md` — the IM*H container format and the TBIE/TKIE/FCIE
+  encryption scheme (→ `reference/06-firmware.md`, `scripts/s2decrypt/unwrap.py`);
+- `findings/sdr/sparrow2-firmware-map.md`, `findings/sdr/tx-path.md` — the Sparrow2 firmware map and the
+  TX path (→ `reference/01-platform.md`, `03-registers.md`);
+- `findings/o4/` — the O4 Air Unit design;
+- `sdr/s2_ap_bringup.py`, `sdr/s2_ap_hook.c` — the AP hook pattern and Band-4 patches on G3
   (→ `scripts/s2hook/live/build_imgs.py`, `reference/06-firmware.md`);
-- `sdr/sparrow2_lk_dump.py` — снятие plaintext-образов через LK-консоль G3;
-- `findings/dsp/` — CEVA-X ISA.
+- `sdr/sparrow2_lk_dump.py` — capturing plaintext images via the G3 LK console;
+- `findings/dsp/` — the CEVA-X ISA.

@@ -1,119 +1,119 @@
-# Рабочий комплект скриптов `scripts/`
+# Working script set `scripts/`
 
-Самодостаточный набор для стенда: установка ЧМ-модуля расширения в радиомодуль DJI O4 Lite, выдача
-синтетического NTSC-M в эфир и снятие лога модуля расширения. Раскладка зеркалит рабочие папки
-проекта. Все пути внутри комплекта — относительные (от расположения файла); референсные `KEK.bin` и
-plain-пейлоады приложены (см. [Состав: что есть и чего нет](#состав-что-есть-и-чего-нет)).
+A self-contained set for the bench: installing the FM extension module into the DJI O4 Lite radio module, broadcasting
+synthetic NTSC-M on air and capturing the extension module log. The layout mirrors the project's working folders.
+All paths inside the set are relative (from the file's location); the reference `KEK.bin` and
+plain payloads are attached (see [Composition: what is included and what is not](#composition-what-is-included-and-what-is-not)).
 
-## Каталоги
+## Directories
 
-| Каталог | Назначение |
+| Directory | Purpose |
 |---|---|
-| `openo4/` | Временный root-ADB на модуле: `ram-root-new.sh` (поднять), `ram-root-off.sh` (откат). Всё в RAM, слетает после перезагрузки. |
-| `s2ctl/` | Загрузчик Sparrow2: исходник `s2ctl.c` и готовый бинарь `s2ctl` (ARM aarch64, Android, NDK r27b). Пушится на модуль в `/data/local/tmp/o4ntsc`. |
-| `s2ctl_scenarios/` | Сценарии для `s2ctl` (LK-дамп, UART/бод-скан, fbscan) и `run.sh SCRIPT [keep]` — прогон сценария с возвратом в сток. |
-| `s2decrypt/` | Офлайн-расшифровка контейнеров IM\*H: `unwrap.py` (нужен `KEK.bin`, см. ниже). |
-| `s2door/` | Хостовый драйвер сервисного тракта загрузки LK: `doordrv.py` (adb + `s2ctl fbcap`), генератор образов `door.py`, разбор IM\*H `imah.py`, парсер лога `parsecap.py`, дамп/скан LK (`lkdump.py`, `stage_read.py`, `blscan.py`) и утилиты (`dis.py`, `xref.py`). |
-| `s2fm_hw/` | ЧМ-модуль расширения для железа: генератор таблиц `scripts/gen_fm.py`, сборка `scripts/mk_hook.sh`, лог модуля (`cap.sh`), оркестровка `scripts/run.sh`. Исходники модуля и `refs/`. |
-| `s2hook/live/` | Установка на модуль: `install_hook.py` (стейджинг через сервисный тракт LK), `build_imgs.py` (сборка образов этапов), готовые образы `img/` (`ap/cp/dsp/l1c/scp.img`, `hook.img`). |
-| `s2hook/refs/` | `door.py` — построение IM\*H-образов для `build_imgs.py` и `mk_hook.sh`. |
-| `s2fm_spec/` | Численная и QEMU-модель ЧМ (офлайн): `gen_fm.py`, `fm_core/`, `emu/`, `extra.py`. |
-| `tools/` | DUML через openO4 (вендоренный — в `../third_party/openO4`): обёртка `o4freq`/`o4freq.py` (несущая/частота), `o4shell.py` (команда на модуле), `tm.py`; генератор `ntsc_iq.py`. |
+| `openo4/` | Temporary root-ADB on the module: `ram-root-new.sh` (bring up), `ram-root-off.sh` (roll back). Everything in RAM, lost after a reboot. |
+| `s2ctl/` | The Sparrow2 loader: source `s2ctl.c` and the ready binary `s2ctl` (ARM aarch64, Android, NDK r27b). Pushed to the module into `/data/local/tmp/o4ntsc`. |
+| `s2ctl_scenarios/` | Scenarios for `s2ctl` (LK dump, UART/baud scan, fbscan) and `run.sh SCRIPT [keep]` — running a scenario with a return to stock. |
+| `s2decrypt/` | Offline decryption of IM\*H containers: `unwrap.py` (needs `KEK.bin`, see below). |
+| `s2door/` | The host driver of the LK service image-loading path: `doordrv.py` (adb + `s2ctl fbcap`), image generator `door.py`, IM\*H parser `imah.py`, log parser `parsecap.py`, LK dump/scan (`lkdump.py`, `stage_read.py`, `blscan.py`) and utilities (`dis.py`, `xref.py`). |
+| `s2fm_hw/` | The FM extension module for hardware: table generator `scripts/gen_fm.py`, build `scripts/mk_hook.sh`, module log (`cap.sh`), orchestration `scripts/run.sh`. Module sources and `refs/`. |
+| `s2hook/live/` | Installation onto the module: `install_hook.py` (staging via the LK service path), `build_imgs.py` (building the stage images), the ready images `img/` (`ap/cp/dsp/l1c/scp.img`, `hook.img`). |
+| `s2hook/refs/` | `door.py` — building IM\*H images for `build_imgs.py` and `mk_hook.sh`. |
+| `s2fm_spec/` | The numeric and QEMU model of the FM (offline): `gen_fm.py`, `fm_core/`, `emu/`, `extra.py`. |
+| `tools/` | DUML via openO4 (vendored — in `../third_party/openO4`): the `o4freq`/`o4freq.py` wrapper (carrier/frequency), `o4shell.py` (a command on the module), `tm.py`; the generator `ntsc_iq.py`. |
 
-Ключевые управляющие файлы: `s2hook/live/install_hook.py`, `s2hook/live/build_imgs.py`,
+Key control files: `s2hook/live/install_hook.py`, `s2hook/live/build_imgs.py`,
 `s2fm_hw/scripts/mk_hook.sh`, `s2fm_hw/scripts/run.sh`, `s2fm_hw/scripts/cap.sh`,
 `s2door/doordrv.py`, `s2decrypt/unwrap.py`.
 
-## Требования хоста
+## Host requirements
 
-- `adb` (platform-tools); модуль доступен как `123456789ABCDEF`.
-- `arm-none-eabi-gcc`, `-objcopy`, `-size`, `-nm` — для `mk_hook.sh`.
-- `python3` + `numpy`, `scipy`, `Pillow` — для моделей и генерации (`gen_fm.py`, сохранение PNG).
-- openO4 с venv (`pyusb`) — для DUML-транспорта `o4freq`/`o4shell`: исходник в `../third_party/openO4`,
-  `pyusb` в `../third_party/pyusb`, сборка venv офлайн — `../third_party/README.md`.
-- Сторонние модули (openO4, OpenDJI, fpv-fm-emulator, pyusb) и ссылки на их оригиналы на GitHub —
+- `adb` (platform-tools); the module is reachable as `123456789ABCDEF`.
+- `arm-none-eabi-gcc`, `-objcopy`, `-size`, `-nm` — for `mk_hook.sh`.
+- `python3` + `numpy`, `scipy`, `Pillow` — for the models and generation (`gen_fm.py`, saving PNGs).
+- openO4 with a venv (`pyusb`) — for the `o4freq`/`o4shell` DUML transport: source in `../third_party/openO4`,
+  `pyusb` in `../third_party/pyusb`, offline venv build — `../third_party/README.md`.
+- Third-party modules (openO4, OpenDJI, fpv-fm-emulator, pyusb) and links to their GitHub originals —
   `../third_party/README.md`.
-- Собранный `s2ctl`, залитый на модуль в `/data/local/tmp/o4ntsc` (из `s2ctl/`).
+- A built `s2ctl`, uploaded to the module into `/data/local/tmp/o4ntsc` (from `s2ctl/`).
 
-## Порядок запуска
+## Run order
 
-Команды — из `scripts/`.
+Commands are from `scripts/`.
 
-**Короткий путь (юнит на build 29696, картинка и параметры не меняются).** Готовые образы и бинарь
-модуля уже в комплекте: `s2hook/live/img/{ap,cp,dsp,l1c,scp}.img` + `img/hook.img` (ЧМ-модуль) и
-`s2fm_hw/hook_fm_card.bin`. `run.sh` ничего не пересобирает. Шаги 2–4 (KEK, расшифровка, сборка
-образов/модуля) можно пропустить и идти с шага 1 сразу к шагу 5 (`run.sh`).
+**Short path (unit on build 29696, picture and parameters unchanged).** The ready images and the module binary
+are already in the set: `s2hook/live/img/{ap,cp,dsp,l1c,scp}.img` + `img/hook.img` (the FM module) and
+`s2fm_hw/hook_fm_card.bin`. `run.sh` rebuilds nothing. Steps 2–4 (KEK, decryption, building the
+images/module) can be skipped, going from step 1 straight to step 5 (`run.sh`).
 
-1. **root-ADB.** `openo4/ram-root-new.sh` — временный root-ADB (без записи в `/vendor`).
-   Откат — `openo4/ram-root-off.sh` (или перезагрузка модуля).
-2. **KEK / расшифровка.** Положить `KEK.bin` (48 Б: TBIE+TKIE+FCIE) рядом и расшифровать стоковые
-   образы в plain-пейлоады:
+1. **root-ADB.** `openo4/ram-root-new.sh` — temporary root-ADB (without writing to `/vendor`).
+   Rollback — `openo4/ram-root-off.sh` (or a module reboot).
+2. **KEK / decryption.** Put `KEK.bin` (48 B: TBIE+TKIE+FCIE) next to it and decrypt the stock
+   images into plain payloads:
    `python3 -I s2decrypt/unwrap.py --kek-file KEK.bin --in <part>.img --outdir s2decrypt/out/plain/`.
-   На выходе — `s2decrypt/out/plain/<part>_payload.bin`.
-3. **build_imgs.py.** `cd s2hook/live && python3 -I build_imgs.py` — собирает `img/ap|cp|dsp|l1c|scp.img`
-   из plain-пейлоадов и `img/hook.img` как AP-заглушку. Берёт пейлоады из `../../s2decrypt/out/plain/`.
-   (В комплекте `img/` уже собраны ЧМ-модулем; шаг нужен при изменении пейлоадов/правок, и после него
-   обязательно `mk_hook.sh`.)
-4. **mk_hook.sh.** `cd s2fm_hw && scripts/mk_hook.sh [ключи gen_fm.py]` — пересобирает таблицы →
-   `hook_fm_card.c` → `.elf`/`.bin` и **перезаписывает** `s2hook/live/img/hook.img` рабочим ЧМ-модулем.
-   Порядок обязателен: сначала `build_imgs.py`, затем `mk_hook.sh` (иначе в `hook.img` останется AP-заглушка).
-5. **run.sh.** `s2fm_hw/scripts/run.sh NAME` — reset, стейджинг готовых `img/*.img` через `install_hook.py`,
-   старт AP с модулем расширения, настройка на R5 (`tools/o4freq`), затем лог модуля (`cap.sh`).
-6. **Лог модуля.** `s2fm_hw/scripts/cap.sh NAME` — 3 с лога модуля расширения (`out/cap_NAME.bin`,
-   строки `O4FM`).
-7. **Возврат в сток.** `s2ctl_scenarios/run.sh <сценарий>` без `keep` возвращает штатное радио;
-   `openo4/ram-root-off.sh` снимает root-ADB.
+   The output is `s2decrypt/out/plain/<part>_payload.bin`.
+3. **build_imgs.py.** `cd s2hook/live && python3 -I build_imgs.py` — builds `img/ap|cp|dsp|l1c|scp.img`
+   from the plain payloads and `img/hook.img` as the AP stub. It takes the payloads from `../../s2decrypt/out/plain/`.
+   (In the set `img/` are already built by the FM module; the step is needed when the payloads/patches change, and after it
+   `mk_hook.sh` is mandatory.)
+4. **mk_hook.sh.** `cd s2fm_hw && scripts/mk_hook.sh [gen_fm.py keys]` — rebuilds the tables →
+   `hook_fm_card.c` → `.elf`/`.bin` and **overwrites** `s2hook/live/img/hook.img` with the working FM module.
+   The order is mandatory: first `build_imgs.py`, then `mk_hook.sh` (otherwise the AP stub stays in `hook.img`).
+5. **run.sh.** `s2fm_hw/scripts/run.sh NAME` — reset, staging of the ready `img/*.img` via `install_hook.py`,
+   starting AP with the extension module, tuning to R5 (`tools/o4freq`), then the module log (`cap.sh`).
+6. **Module log.** `s2fm_hw/scripts/cap.sh NAME` — 3 s of the extension module log (`out/cap_NAME.bin`,
+   `O4FM` lines).
+7. **Return to stock.** `s2ctl_scenarios/run.sh <scenario>` without `keep` returns the stock radio;
+   `openo4/ram-root-off.sh` removes root-ADB.
 
-## Пути и переменные окружения
+## Paths and environment variables
 
-- Все внутренние связи — относительные от расположения файла (`HERE`/`$W`): `install_hook.py` →
+- All internal links are relative to the file's location (`HERE`/`$W`): `install_hook.py` →
   `../../s2door`, `build_imgs.py` → `../../s2decrypt/out/plain`, `run.sh` → `$W/../tools/o4freq`,
-  `$W/../s2door`, `$W/../s2hook/live`, `mk_hook.sh` → `$W/../s2hook/live` и `../refs/door.py`,
-  `gen_fm.py` → `refs/card.h`, `check.py` → каталог `s2fm_spec/`.
-- `OPENO4_DIR` — каталог openO4 (по умолчанию `third_party/openO4` относительно файла):
-  используется `tools/o4freq` (venv-python), `tools/o4freq.py`/`tools/o4shell.py` (`sys.path`) и
+  `$W/../s2door`, `$W/../s2hook/live`, `mk_hook.sh` → `$W/../s2hook/live` and `../refs/door.py`,
+  `gen_fm.py` → `refs/card.h`, `check.py` → the `s2fm_spec/` directory.
+- `OPENO4_DIR` — the openO4 directory (default `third_party/openO4` relative to the file):
+  used by `tools/o4freq` (venv python), `tools/o4freq.py`/`tools/o4shell.py` (`sys.path`) and
   `openo4/ram-root-*.sh` (`$OPENO4_DIR/.venv/bin/openo4`).
-- `LINES_N` — сколько строк лога `O4FM` показать в `cap.sh` (по умолчанию 12).
-- Модуль: серийник `123456789ABCDEF`, рабочий каталог на устройстве `/data/local/tmp/o4ntsc`
-  (`s2door/doordrv.py`). `s2door/live/` создаётся автоматически при импорте `doordrv`.
+- `LINES_N` — how many `O4FM` log lines to show in `cap.sh` (default 12).
+- The module: serial `123456789ABCDEF`, working directory on the device `/data/local/tmp/o4ntsc`
+  (`s2door/doordrv.py`). `s2door/live/` is created automatically on import of `doordrv`.
 
-## Отличия от рабочих оригиналов
+## Differences from the working originals
 
-Таблица ниже — отличия комплекта от исходных рабочих папок проекта.
-Публичный комплект: `cap.sh` — снятие лога модуля; `run.sh` без аргумента захвата;
-`ram-root-new.sh`/`ram-root-off.sh` не привязаны к конкретному сервису хоста (`SERVICE` — только если
-задан явно).
+The table below shows the set's differences from the project's original working folders.
+The public set: `cap.sh` — module log capture; `run.sh` without a capture argument;
+`ram-root-new.sh`/`ram-root-off.sh` are not tied to a specific host service (`SERVICE` — only if
+explicitly set).
 
-| Файл | Что изменено |
+| File | What was changed |
 |---|---|
-| `s2hook/live/install_hook.py` | `DOOR` → относительный `../../s2door`. |
-| `s2hook/live/build_imgs.py` | `P` (plain-пейлоады) → `../../s2decrypt/out/plain`; поправлен docstring. |
-| `s2fm_hw/scripts/run.sh` | запуск `o4freq` → `"$W/../tools/o4freq"`; вызывает `cap.sh $N`. |
-| `s2fm_hw/scripts/mk_hook.sh` | добавлен `mkdir -p out` (каталог модели создаётся сам). |
-| `s2fm_hw/scripts/cap.sh` | снятие лога модуля расширения (ttyS5). |
-| `tools/o4freq` | обёртка через `OPENO4_DIR` (default — `../../third_party/openO4`) и `o4freq.py` рядом. |
+| `s2hook/live/install_hook.py` | `DOOR` → relative `../../s2door`. |
+| `s2hook/live/build_imgs.py` | `P` (plain payloads) → `../../s2decrypt/out/plain`; docstring fixed. |
+| `s2fm_hw/scripts/run.sh` | `o4freq` launch → `"$W/../tools/o4freq"`; calls `cap.sh $N`. |
+| `s2fm_hw/scripts/mk_hook.sh` | added `mkdir -p out` (the model directory is created itself). |
+| `s2fm_hw/scripts/cap.sh` | extension module (ttyS5) log capture. |
+| `tools/o4freq` | wrapper via `OPENO4_DIR` (default — `../../third_party/openO4`) and `o4freq.py` next to it. |
 | `tools/o4freq.py`, `tools/o4shell.py` | `sys.path` → `OPENO4_DIR` (default — `../../third_party/openO4`). |
-| `openo4/ram-root-new.sh`, `ram-root-off.sh` | `OPENO4` по умолчанию → `$SELF/../../third_party/openO4/.venv/bin/openo4`; `SERVICE` по умолчанию пуст. |
-| `s2fm_hw/hook_fm_card.bin` | возвращён в комплект готовый бинарь модуля (md5 `de10a8ff512afd09d0577823c2ded0f2`); `img/hook.img` — его образ. |
-| `s2fm_spec/fm_core/check.py` | жёсткий путь `H=...` → каталог `s2fm_spec/` относительно файла. |
-| `s2door/doordrv.py` | при импорте создаётся `s2door/live/` (`os.makedirs(..., exist_ok=True)`). |
+| `openo4/ram-root-new.sh`, `ram-root-off.sh` | `OPENO4` default → `$SELF/../../third_party/openO4/.venv/bin/openo4`; `SERVICE` default empty. |
+| `s2fm_hw/hook_fm_card.bin` | the ready module binary returned to the set (md5 `de10a8ff512afd09d0577823c2ded0f2`); `img/hook.img` is its image. |
+| `s2fm_spec/fm_core/check.py` | hard path `H=...` → the `s2fm_spec/` directory relative to the file. |
+| `s2door/doordrv.py` | on import `s2door/live/` is created (`os.makedirs(..., exist_ok=True)`). |
 
-## Проверено офлайн
+## Verified offline
 
-- `py_compile` всех `.py` — rc=0.
-- Selftest'ы: `s2decrypt/unwrap.py --selftest`, `s2door/imah.py selftest`,
-  `s2door/parsecap.py --selftest` — все PASS (rc=0).
-- `bash -n` на шелл-скриптах — ок.
-- `mk_hook.sh` из нового места даёт бит-в-бит тот же модуль: `hook_fm_card.bin`
+- `py_compile` of all `.py` — rc=0.
+- Selftests: `s2decrypt/unwrap.py --selftest`, `s2door/imah.py selftest`,
+  `s2door/parsecap.py --selftest` — all PASS (rc=0).
+- `bash -n` on the shell scripts — ok.
+- `mk_hook.sh` from the new location produces the bit-for-bit same module: `hook_fm_card.bin`
   (md5 `de10a8ff512afd09d0577823c2ded0f2`), `s2hook/live/img/hook.img`
-  (md5 `60170a5228fe1a8a98253a23c783ee2a`); таблицы `fm_tab_850.h`
-  и `hook_fm_card.c` совпадают с оригиналами.
-- `build_imgs.py` воспроизводит `ap/cp/dsp/l1c/scp.img` бит-в-бит; референсные пейлоады и KEK
-  в комплекте (см. «Состав: что есть и чего нет»).
-- Все шесть образов в `s2hook/live/img/` и `s2fm_hw/hook_fm_card.bin` совпадают с рабочими
-  оригиналами. Контрольные суммы артефактов комплекта:
+  (md5 `60170a5228fe1a8a98253a23c783ee2a`); the tables `fm_tab_850.h`
+  and `hook_fm_card.c` match the originals.
+- `build_imgs.py` reproduces `ap/cp/dsp/l1c/scp.img` bit for bit; the reference payloads and KEK
+  are in the set (see “Composition: what is included and what is not”).
+- All six images in `s2hook/live/img/` and `s2fm_hw/hook_fm_card.bin` match the working
+  originals. Checksums of the set's artifacts:
 
-| Файл | md5 | SHA-256 |
+| File | md5 | SHA-256 |
 |---|---|---|
 | `s2fm_hw/hook_fm_card.bin` | `de10a8ff512afd09d0577823c2ded0f2` | `639b6f45108fd8bdc992ef38c549ca3213bf3c006bdf3aba90dda9759ca504d8` |
 | `s2hook/live/img/ap.img` | `8c9526ef038b48519033890d7dc19b40` | `bc9ae6e9e8075770b3aee1fcd60777a96f6eede59beef243169a73ee0ebc23df` |
@@ -122,25 +122,25 @@ plain-пейлоады приложены (см. [Состав: что есть 
 | `s2hook/live/img/hook.img` | `60170a5228fe1a8a98253a23c783ee2a` | `f7621dae7f94dd901c9742c6e0083339835941d821152f72e06ed62138327f81` |
 | `s2hook/live/img/l1c.img` | `bfc99820151c99a5ee2b6203343afeb6` | `fa0c0a1e34995f3a0c8b7cb39607e1731a61a15370353787be20e5cce8a65483` |
 | `s2hook/live/img/scp.img` | `150899e097ca4baa25386174e758bea2` | `4d9a7cbd82bbeb63655af4655e10e47fd17d1603d60bd59902d5a87f8f282c5c` |
-- Референсные `s2decrypt/out/plain/*_payload.bin` совпадают по SHA-256 с таблицей
+- The reference `s2decrypt/out/plain/*_payload.bin` match by SHA-256 the table
   `reference/06-firmware.md` §3.4: ap `bd357a65…`, cp `da7c5bdb…`, dsp `cd901f94…`, l1c `f8a731dc…`,
   scp `05b28269…`; bootarea — `cd480e2ea18f4d57dd1c3870484d88dcb0b126b81dbea296318c2a61720f1323`.
-- Вендоренный openO4 + pyusb: офлайн venv (Python 3.13, без сети) — `import openo4.duml, usb` ok,
-  `openo4 --help` работает (см. `../third_party/README.md`).
+- Vendored openO4 + pyusb: offline venv (Python 3.13, no network) — `import openo4.duml, usb` ok,
+  `openo4 --help` works (see `../third_party/README.md`).
 
-## Требует железа
+## Requires hardware
 
-Стейджинг через сервисный тракт LK (`install_hook.py`, `run.sh`), настройка несущей
-(`o4freq`/`o4shell`), снятие лога модуля (`cap.sh`), работа `s2ctl` на модуле. Снятие KEK своего
-юнита (п. 4.1 README) нужно для другого юнита или другой сборки; с референсным `KEK.bin` шаги
-4.2–4.3 идут офлайн.
+Staging via the LK service path (`install_hook.py`, `run.sh`), carrier tuning
+(`o4freq`/`o4shell`), module log capture (`cap.sh`), `s2ctl` operation on the module. Reading your own unit's KEK
+(README §4.1) is needed for a different unit or a different build; with the reference `KEK.bin` steps
+4.2–4.3 run offline.
 
-## Состав: что есть и чего нет
+## Composition: what is included and what is not
 
-Приложены референсные `scripts/s2door/KEK.bin` (48 Б, KEK этого юнита) и plain-пейлоады
-`scripts/s2decrypt/out/plain/*_payload.bin` (результат расшифровки; на другом юните KEK свой — его
-снимают п. 4.1 README).
+The reference `scripts/s2door/KEK.bin` (48 B, this unit's KEK) and the plain payloads
+`scripts/s2decrypt/out/plain/*_payload.bin` (the decryption result; on another unit the KEK is its own — it is
+read per README §4.1) are attached.
 
-Намеренно отсутствуют: `__pycache__`/`*.pyc`, артефакты сборки (`*.elf`, build-мусор), venv openO4
-(машинно-зависим — создаётся на хосте из `../third_party/openO4` + `../third_party/pyusb`).
-Сами сторонние модули — в `../third_party/`.
+Intentionally absent: `__pycache__`/`*.pyc`, build artifacts (`*.elf`, build junk), the openO4 venv
+(machine-dependent — created on the host from `../third_party/openO4` + `../third_party/pyusb`).
+The third-party modules themselves are in `../third_party/`.

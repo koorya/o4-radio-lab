@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh NAME : reset, раскладка образов, старт AP с хуком, настройка на R5, лог модуля расширения
+# run.sh NAME : reset, staging of images, AP start with the hook, tuning to R5, extension module log
 A="adb -s 123456789ABCDEF"; N=$1; W=$(cd "$(dirname "$0")/.." && pwd); O=$W/out
 exec > >(tee $O/run_$N.txt) 2>&1
 (cd $W/../s2door && python3 -I doordrv.py raw reset >/dev/null); sleep 1

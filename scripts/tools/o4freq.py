@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""o4freq — несущая AMT на модуле O4 Lite одной командой (заводской тест-режим, без прошивки).
+"""o4freq — AMT carrier on the O4 Lite module with a single command (factory test mode, no flashing).
 
-  o4freq R5              несущая на канале RaceBand R5 (5806 МГц -> выдаст 5806.5; см. ниже)
-  o4freq R1..R8          любой канал RaceBand
-  o4freq 5806.5          произвольная частота в МГц (сетка O4 — кратно 0.5 МГц)
-  o4freq off             выйти из AMT (несущая гаснет)
-  --pow N                мощность -20..14 дБм (по умолчанию 8)
-  --ant M                маска антенн 1|2|4|8 (по умолчанию 1)
+  o4freq R5              carrier on RaceBand channel R5 (5806 MHz -> emits 5806.5; see below)
+  o4freq R1..R8          any RaceBand channel
+  o4freq 5806.5          arbitrary frequency in MHz (O4 grid — multiples of 0.5 MHz)
+  o4freq off             leave AMT (the carrier goes off)
+  --pow N                power -20..14 dBm (default 8)
+  --ant M                antenna mask 1|2|4|8 (default 1)
 
-Как работает: TM 0x602 enter + 0x603 tune (submode 3 = несущая) через dji_mb_ctrl из DUML-shell
-openO4 (контекст dji_services — на этом юните dji_mb_ctrl из adb-root su:s0 не может в /tmp/flock).
-Если радио выключено (нет 2ca3:1020 на шине модуля) — скрипт сам включает его
-(sysmode_client -e usb_disconnect --event) и ждёт подъёма.
-Несущая держится, пока её не перестроить/не выключить (o4freq off) или пока не перезагрузится
-модуль/радио. Частоты вида xxxx.5: NF = freq - 3186.5 (мГц), поэтому целые каналы RaceBand
-ложатся на +0.5 МГц (R5 5806 -> 5806.5).
+How it works: TM 0x602 enter + 0x603 tune (submode 3 = carrier) via dji_mb_ctrl from the DUML shell
+of openO4 (dji_services context — on this unit dji_mb_ctrl from adb-root su:s0 cannot use /tmp/flock).
+If the radio is off (no 2ca3:1020 on the module bus), the script turns it on by itself
+(sysmode_client -e usb_disconnect --event) and waits for it to come up.
+The carrier stays on until it is retuned/turned off (o4freq off) or until the module/radio
+reboots. Frequencies have the form xxxx.5: NF = freq - 3186.5 (MHz), so whole-MHz RaceBand channels
+land at +0.5 MHz (R5 5806 -> 5806.5).
 """
 import math
 import os
@@ -57,7 +57,7 @@ def tune_msg(nf, dbm, ant):
 
 
 def send_tm(t, hexstr):
-    """Отправить TM-сообщение через dji_mb_ctrl (dji_services) и вернуть (ack_id, status, raw)."""
+    """Send a TM message via dji_mb_ctrl (dji_services) and return (ack_id, status, raw)."""
     cmd = ("timeout 5 dji_mb_ctrl -S test -R diag -g 9 -t 0 -s 9 -c 0x2c -o 3000000 "
            + hexstr + " 2>&1 | grep -A1 'Resp message'")
     out = t.run(cmd, timeout=30)
@@ -80,14 +80,14 @@ def ensure_radio(t):
     out = t.run("lsusb | grep 2ca3:1020 || echo NO_RADIO", timeout=15)
     if "NO_RADIO" not in out:
         return True
-    print("радио выключено — включаю (sysmode_client -e usb_disconnect --event) ...", flush=True)
+    print("radio is off — turning it on (sysmode_client -e usb_disconnect --event) ...", flush=True)
     t.run("sysmode_client -e usb_disconnect --event", timeout=20)
     for _ in range(30):
         time.sleep(1)
         if "2ca3:1020" in t.run("lsusb | grep 2ca3:1020 || echo NO_RADIO", timeout=15):
-            time.sleep(4)   # дать радио догрузиться
+            time.sleep(4)   # let the radio finish booting
             return True
-    print("радио не поднялось за 30 с (нет 2ca3:1020 на шине модуля)", file=sys.stderr)
+    print("radio did not come up within 30 s (no 2ca3:1020 on the module bus)", file=sys.stderr)
     return False
 
 
@@ -120,36 +120,36 @@ def main():
             return 1
         if target.lower() in ("off", "none", "0"):
             ack, st, raw = send_tm(t, leave_msg())
-            print("O4: AMT выключен" if ack == 0x652 and st == 1 else f"O4: off без ack ({raw})")
+            print("O4: AMT off" if ack == 0x652 and st == 1 else f"O4: off without ack ({raw})")
             return 0 if ack == 0x652 else 1
 
         ch = target.upper()
         if ch in RACEBAND:
             mhz = RACEBAND[ch]
-            label = f"{ch} ({mhz:.0f} МГц)"
+            label = f"{ch} ({mhz:.0f} MHz)"
         else:
             try:
                 mhz = float(target)
             except ValueError:
-                print(f"не понял частоту {target!r}; используй R1..R8, МГц или off", file=sys.stderr)
+                print(f"cannot parse frequency {target!r}; use R1..R8, MHz or off", file=sys.stderr)
                 return 2
-            label = f"{mhz:g} МГц"
+            label = f"{mhz:g} MHz"
 
         nf = math.floor(mhz - 3186.5 + 0.5)
         emitted = nf + 3186.5
         if not (O4_MIN <= emitted <= O4_MAX):
-            print(f"внимание: {emitted:.1f} МГц вне обычного диапазона O4 ({O4_MIN:g}..{O4_MAX:g}) — "
-                  f"радио может не принять/ассертнуть", file=sys.stderr)
+            print(f"warning: {emitted:.1f} MHz is outside the usual O4 range ({O4_MIN:g}..{O4_MAX:g}) — "
+                  f"the radio may reject it or hit an assert", file=sys.stderr)
 
         ack, st, raw = send_tm(t, enter_msg())
         if ack != 0x652 or st != 1:
-            print(f"O4: enter не подтверждён ({raw})", file=sys.stderr)
+            print(f"O4: enter not acknowledged ({raw})", file=sys.stderr)
             return 1
         ack, st, raw = send_tm(t, tune_msg(nf, pow_dbm, ant))
         if ack == 0x653 and st == 1:
-            print(f"O4: несущая {emitted:.1f} МГц  [{label}]  {pow_dbm} дБм, ant {ant}")
+            print(f"O4: carrier {emitted:.1f} MHz  [{label}]  {pow_dbm} dBm, ant {ant}")
             return 0
-        print(f"O4: tune без ack ({raw})", file=sys.stderr)
+        print(f"O4: tune without ack ({raw})", file=sys.stderr)
         return 1
     finally:
         t.close()

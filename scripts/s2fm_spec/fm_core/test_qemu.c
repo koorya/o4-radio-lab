@@ -1,4 +1,4 @@
-/* сверка fm_core.c с gen_fm.py --hook и счёт инструкций (QEMU -icount shift=0: 1 инструкция = 1 нс) */
+/* cross-check of fm_core.c against gen_fm.py --hook and instruction count (QEMU -icount shift=0: 1 instruction = 1 ns) */
 #include "fm_core.c"
 #define R(a) (*(volatile uint32_t*)(a))
 static void sh(int op,const void*a){register int r0 asm("r0")=op;register const void*r1 asm("r1")=a;asm volatile("bkpt 0xab":"+r"(r0):"r"(r1):"memory","r2","r3","r12","lr");}
