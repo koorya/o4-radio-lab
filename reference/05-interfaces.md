@@ -307,27 +307,6 @@ RFIC адресуется через индексируемую таблицу �
 
 ---
 
-## Источники
-
-- `re/work/newmod/REPORT.md` — карта TM-id (LE u16), AMT enter/tune, подрежимы 1/2/3/7/0/6/8, cfg4,
-  `o4freq`, `0x60a`, nvram-запись.
-- `re/work/s2amt/REPORT.md`, `s2amt_a/REPORT.md` — путь `0x602/0x603`, поля payload, структура `0x71286BF0`
-  (I/Q `0x34/0x36`, NCO `0x30`), последовательность включения RFIC/AFE/FEM, отладочный вызов `0x73018028`.
-- `re/work/txamt/REPORT.md` — TM `0x503` (таблица файлов `0x3a704`, callback `im`), wrap `off=0xFFF00000`
-  → банк, селектор источника `0x730531d0`/байт `0x731c06e9`.
-- `re/work/s2door/REPORT.md` — офлайн-утилиты IM\*H (`imah.py`, `unwrap.py`, `parsecap.py`), таблица полей.
-- `re/work/s2hook/REPORT.md` — верификатор `0x6110b050`, загрузчик `0x6110ad80`, маршруты `0x6110bca4`,
-  символы AP, слот `0x898`, свободный ITCM `0x58000`.
-- `re/work/s2mode2/REPORT.md` — ветвление `0x6110b050` по keyid, таблица KEK `0x611149a8`,
-  `boot_verify_init 0x61103734`, eFuse bit25.
-- `re/work/s2kek/REPORT.md`, `re/work/s2ram/REPORT.md` — сервисный тракт LK, mode 0/mode 2, `stage_read.py`.
-- `re/work/txpath29696/REPORT.md` — SPI через `0x2000284c`, триггеры, enable ВЧ `0x1336c`.
-- `re/work/s2hook/REPORT_LIVE.md` — AP-модуль расширения и L1C-стаб живьём, вход в LK (`agent 0`), `ttyS5`-маркеры.
-- `notes/openo4-root.md`, `notes/adb.md`, `notes/status.md`, `notes/AGENTS.md` — транспорт DUML,
-  ограничения SELinux, `o4shell.py`, протокол `0x503`.
-- Код: `door.py`, `imah.py`, `unwrap.py`, `parsecap.py`, `stage_read.py`, `install_hook.py`,
-  `o4freq.py`, `o4shell.py`, `s2ctl.c`, `tm.py`, `ram-root-new.sh`.
-
 Смежные разделы: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
 [03-registers.md](03-registers.md), [04-descriptors-txdfe.md](04-descriptors-txdfe.md),
 [06-firmware.md](06-firmware.md), [07-ntsc.md](07-ntsc.md).

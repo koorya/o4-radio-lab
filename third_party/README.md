@@ -52,10 +52,3 @@ chmod +x .venv/bin/openo4
 `scripts/tools/o4freq`, `o4freq.py`, `o4shell.py` и `scripts/openo4/ram-root-*.sh` по умолчанию
 ищут openO4 именно здесь (`third_party/openO4`); путь переопределяется переменной `OPENO4_DIR`.
 Venv машинно-зависим и в комплект не входит — создаётся на хосте.
-
-## Источники
-
-- `~/projects/openO4` (клон, коммит `46f10ac`, + локальные `ram-root-*.sh`).
-- `~/projects/o4-ntsc/re/od` (клон OpenDJI, коммит `8ea7f4b`).
-- `~/projects/o4-ntsc/re/work/s2fm_spec/refs/fpv-fm-emulator` (клон, коммит `19652c3`).
-- `~/projects/openO4/.venv/.../site-packages/usb` (pyusb 1.3.1).

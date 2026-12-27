@@ -310,22 +310,6 @@ B (`0x7120cf80`, 34 записи) — это **задания кодеру**, а
 
 ---
 
-## Источники
-
-- `re/work/s2hook/REPORT.md`, `re/work/s2hook/live/REPORT_LIVE.md` — живые адреса TXDFE/RFIC0/AFE/FEM,
-  снимок AMT, NCO, стаб, что роняет AP.
-- `re/work/s2amt/REPORT.md`, `re/work/s2amt_a/REPORT.md`, `re/work/s2amt_b/REPORT.md`,
-  `re/work/s2amt_c/REPORT.md` — путь AMT, включение RFIC0, структура `0x71286BF0`, слоты, doorbell.
-- `re/work/txpath29696/REPORT.md`, `re/work/txrf/REPORT.md`, `re/work/txgpio/REPORT.md` — RFIC0/SPI,
-  таблица баз `0x2000284c`, PLL, enable ВЧ, AFE, FEM/GPIO, усиление.
-- `re/work/s2tx/REPORT.md`, `re/work/txdfe/REPORT.md`, `re/work/txcal/REPORT.md`,
-  `re/work/txcrash/REPORT.md`, `re/work/txstr/REPORT.md` — кластер TXDFE, маски IRQ, TP, пуск, assert.
-- `re/work/s2tbrp/REPORT.md` — TXBRP0, кольца A/B, модулятор, «обычный» vs DMA.
-- `re/work/m1cmp/REPORT.md`, `re/work/txhost/REPORT.md`, `re/work/hdzero/REPORT.md` — дескриптор,
-  банк DMA, lane/порт, сверка с earlynerd.
-- `re/work/s2fm_hw/REPORT.md`, `re/work/s2fm_prep/REPORT.md` — живые слова дескриптора 15,36, CTL, флаг.
-- `notes/carrier.md`, `notes/status.md` — несущая AMT, сводка состояния.
-
 Смежные разделы: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
 [04-descriptors-txdfe.md](04-descriptors-txdfe.md), [05-interfaces.md](05-interfaces.md),
 [07-ntsc.md](07-ntsc.md).

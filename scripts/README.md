@@ -79,16 +79,16 @@ plain-пейлоады приложены (см. [Состав: что есть 
 
 ## Отличия от рабочих оригиналов
 
-Таблица ниже — отличия рабочего комплекта от исходных рабочих папок проекта (`~/projects/...`).
+Таблица ниже — отличия комплекта от исходных рабочих папок проекта.
 Публичный комплект: `cap.sh` — снятие лога модуля; `run.sh` без аргумента захвата;
 `ram-root-new.sh`/`ram-root-off.sh` не привязаны к конкретному сервису хоста (`SERVICE` — только если
 задан явно).
 
 | Файл | Что изменено |
 |---|---|
-| `s2hook/live/install_hook.py` | `DOOR` — `~/projects/.../s2door` → относительный `../../s2door`. |
+| `s2hook/live/install_hook.py` | `DOOR` → относительный `../../s2door`. |
 | `s2hook/live/build_imgs.py` | `P` (plain-пейлоады) → `../../s2decrypt/out/plain`; поправлен docstring. |
-| `s2fm_hw/scripts/run.sh` | запуск `o4freq` → `"$W/../tools/o4freq"` (вместо `cd ~/projects/o4-ntsc`); вызывает `cap.sh $N`. |
+| `s2fm_hw/scripts/run.sh` | запуск `o4freq` → `"$W/../tools/o4freq"`; вызывает `cap.sh $N`. |
 | `s2fm_hw/scripts/mk_hook.sh` | добавлен `mkdir -p out` (каталог модели создаётся сам). |
 | `s2fm_hw/scripts/cap.sh` | снятие лога модуля расширения (ttyS5). |
 | `tools/o4freq` | обёртка через `OPENO4_DIR` (default — `../../third_party/openO4`) и `o4freq.py` рядом. |
@@ -144,8 +144,3 @@ plain-пейлоады приложены (см. [Состав: что есть 
 Намеренно отсутствуют: `__pycache__`/`*.pyc`, артефакты сборки (`*.elf`, build-мусор), venv openO4
 (машинно-зависим — создаётся на хосте из `../third_party/openO4` + `../third_party/pyusb`).
 Сами сторонние модули — в `../third_party/`.
-
-## Источники
-
-- `re/work/s2fm_hw/REPORT.md`, `re/work/s2hook/`, `re/work/s2door/`, `re/work/s2decrypt/`.
-- `../third_party/README.md` — происхождение сторонних модулей.

@@ -21,8 +21,8 @@
 здесь — ссылки на [reference/](reference/). Команды пишутся от корня комплекта; раскладка папок там
 зеркалит рабочие (`s2fm_hw/`, `s2hook/live/`, `s2door/`, `s2decrypt/`, `tools/`, …), поэтому
 относительные пути внутри `run.sh`/`install_hook.py` совпадают. Пути внутри комплекта относительные;
-абсолютные пути хоста (`~/projects/...`) встречаются только в разделах «Источники». Переменные
-окружения и отличия рабочего комплекта от исходных проектов — в [scripts/README.md](scripts/README.md).
+переменные окружения и отличия рабочего комплекта от исходных проектов — в
+[scripts/README.md](scripts/README.md).
 Скрипты — из рабочего комплекта проекта. Контрольные суммы ключевых артефактов — в
 [scripts/README.md](scripts/README.md).
 
@@ -130,7 +130,8 @@ venv openO4 (создаётся из `third_party/openO4` + `pyusb`, см.
 
 **4.1. Получить KEK своего юнита.** KEK (3×16 Б: TBIE/TKIE/FCIE) появляется в RAM LK после
 `flash modem-pub_key` (mode 2) по адресам `0x611149a8` / `0x611149c0` / `0x611149d8`. Чтение —
-стендовая 32-чанковая проба через сервисный тракт LK в mode 2 (`stage_read.py`, рецепт — `s2kek/REPORT.md`):
+стендовая 32-чанковая проба через сервисный тракт LK в mode 2 (`stage_read.py`, см.
+[05-interfaces.md](reference/05-interfaces.md), §3.5):
 ```
 cd scripts/s2door
 python3 -I stage_read.py 0x611149a8 48 KEK.bin      # 48 Б = 3 ключа
@@ -264,23 +265,6 @@ python3 -I doordrv.py raw 'agent 1;reset;up'
 - Радио на внутренней шине — в `lsusb` хоста его нет; жив/нет проверять через
   `cat /sys/bus/usb/devices/2-1/idProduct`. Номера USB-устройств на шине модуля сдвигаются при каждом
   перезапуске радио.
-
-## Источники
-
-Ссылки вида `re/work/...` — внутренние рабочие отчёты стенда (в комплект не входят); `notes/...` —
-заметки проекта.
-
-- `re/work/s2fm_hw/REPORT.md` — ЧМ-модуль 525i, эфир R5, числа приёмки.
-- `re/work/s2fm_prep/REPORT.md` — DMA TXDFE 15,36 Мвыб/с, кольцо/стаб/CTL, рецепт.
-- `re/work/s2fm_spec/REPORT.md` — стандарт ЧМ, генератор, дескриптор.
-- `re/work/s2hook/REPORT.md` — точки входа AP, route-таблица LK, рецепт установки через сервисный тракт LK.
-- `re/work/s2kek/REPORT.md`, `re/work/s2decrypt/REPORT.md`, `re/work/s2door/REPORT.md` — KEK,
-  расшифровка, офлайн-утилиты IM\*H.
-- `re/work/s2ram/REPORT.md`, `re/work/newmod/REPORT.md`, `re/work/s2ntsc_live/REPORT.md` — сервисный
-  тракт LK, юнит, устойчивость/заворот ±1024.
-- `notes/openo4-root.md`, `notes/adb.md`, `notes/AGENTS.md` — root-ADB, DUML, грабли.
-- `third_party/` — вендоренные openO4, OpenDJI, fpv-fm-emulator, pyusb; оригиналы на GitHub и
-  офлайн-сборка окружения — [third_party/README.md](third_party/README.md).
 
 ## Что не проверено
 

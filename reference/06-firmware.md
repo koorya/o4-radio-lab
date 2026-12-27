@@ -307,22 +307,6 @@ vtable; хвост L1C2 `0x73060100..0x73068EFC` — seg1→bllk таблица 
 
 ---
 
-## Источники
-
-- `re/work/s2door/REPORT.md` — IM\*H v2 (таблица полей, чанки, `encr_cksum`), `imah.py`/`unwrap.py`/`parsecap.py`.
-- `re/work/s2decrypt/REPORT.md` — расшифровка 6 контейнеров, `plain_cksum`, SHA-256 payload (таблица §3.4),
-  ложные «NOT verified», сверка bootarea с LK-дампом.
-- `re/work/s2kek/REPORT.md` — KEK (таблица `0x611149a8`), mode 2, `stage_read.py`, сверка с эталоном 29696.
-- `re/work/s2ram/REPORT.md` — раскладка `/vendor/.../sparrow2/`, сервисный тракт LK, чанки, отличия от G3-набора.
-- `re/work/s2hook/REPORT.md`, `re/work/s2hook/REPORT_LIVE.md` — AP/LK/L1C-статика, маршруты, слот `0x898`,
-  раскладка сырых SDRH (`amt→0x73005000` и др.), порядок раскладки через сервисный тракт LK.
-- `re/work/s2tx/REPORT.md` — статика TXDFE-кластера L1C/L1C2 29696↔G3, селектор, планировщик, veneer'ы.
-- `re/work/txpath29696/REPORT.md` — один RFIC, DTCM path/FEM-таблицы, отличия от G3.
-- `re/work/s2tbrp/REPORT.md` — TXBRP0, «обычный» режим vs DMA.
-- `re/work/newmod/REPORT.md` — build 29696, раскладка при старте радио, отличие build 2025-05.
-- `re/work/s2mode2/REPORT.md` — верификатор `0x6110b050`, таблица KEK, eFuse bit25.
-- Код: `imah.py`, `unwrap.py`, `door.py`, `stage_read.py`, `build_imgs.py`, `install_hook.py`, `s2ctl.c`.
-
 Смежные разделы: [01-platform.md](01-platform.md), [02-memory.md](02-memory.md),
 [03-registers.md](03-registers.md), [04-descriptors-txdfe.md](04-descriptors-txdfe.md),
 [05-interfaces.md](05-interfaces.md), [07-ntsc.md](07-ntsc.md).

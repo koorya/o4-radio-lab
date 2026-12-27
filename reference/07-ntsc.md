@@ -329,15 +329,5 @@ NCO-поле `0x71286C20` — герцы со знаком, шаг 1024 Гц; н
 
 ## Источники
 
-- `re/work/s2fm_spec/REPORT.md` — стандарт ЧМ, тайминги, уровни, генератор, результаты модели, дескриптор,
-  запасной вариант 7,68, полоса тракта, NCO на 15,36.
-- `re/work/s2fm_hw/REPORT.md` — модуль ЧМ 525i, такты.
-- `re/work/s2fm_prep/REPORT.md` — DMA 15,36 Мвыб/с, живой дескриптор, кольцо, стаб, CTL.
-- `re/work/s2ntsc_live/REPORT.md` — АМ-поток, заворот ±1024, роль `VTASK_DELAY(1)`.
-- `re/work/s2ntsc_dec/REPORT.md` — разбор АМ-потока: заворот, повторы по 4 мс, уровни.
-- `re/work/s2r5/REPORT.md` — АМ-таблица на R5, содержание `card.h`.
-- `re/work/s2amt_a/REPORT.md`, `re/work/s2hook/live/REPORT_LIVE.md` — поле NCO `0x71286C20`.
-- Код: `gen_fm.py`, `fm_core.c`, `fm_tab_850.h`, `card.h`, `hook_fm_card.c`, `mk_hook.sh`,
-  `test_qemu.c`, `o4freq.py`, `ntsc_iq.py`.
 - Внешний источник чисел ЧМ — репозиторий `fpv-fm-emulator`, коммит `19652c3`; вендоренная копия —
   [`../third_party/fpv-fm-emulator`](../third_party/fpv-fm-emulator/VENDOR.md).

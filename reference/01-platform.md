@@ -170,20 +170,4 @@ CP (TM 0x602/0x603) --IPC id 0x12--> L1C (планировщик слотов 1 
 
 Детали несущей, подрежимов AMT и NCO — в [05-interfaces.md](05-interfaces.md) и [03-registers.md](03-registers.md).
 
-## Источники
-
-- `re/work/newmod/REPORT.md` — идентичность, версии, размеры образов, подрежимы AMT, частоты.
-- `re/work/s2hook/REPORT.md`, `re/work/s2hook/live/REPORT_LIVE.md` — AP-модуль расширения, адреса AP/LK/L1C, живой TX.
-- `re/work/txpath29696/REPORT.md` — RFIC0/путь/диапазон, таблица баз SPI `0x2000284c`, FEM.
-- `re/work/s2amt/REPORT.md`, `re/work/s2amt_a/REPORT.md`, `re/work/s2amt_b/REPORT.md`,
-  `re/work/s2amt_c/REPORT.md` — путь команды AMT, включение RFIC0, слоты.
-- `re/work/s2tx/REPORT.md` — кластер TXDFE на 29696, венеры, селектор, планировщик.
-- `re/work/s2tbrp/REPORT.md` — TXBRP, модулятор, «обычный» vs DMA-режим.
-- `re/work/m1cmp/REPORT.md`, `re/work/txhost/REPORT.md`, `re/work/txdfe/REPORT.md` — дескриптор TXDFE, DMA-банк.
-- `re/work/s2fm_hw/REPORT.md`, `re/work/s2fm_prep/REPORT.md`, `re/work/s2fm_spec/REPORT.md` — ЧМ/NTSC в эфире.
-- `re/work/s2r5/REPORT.md` — RaceBand R5, тест-таблица.
-- `re/work/s2kek/REPORT.md`, `re/work/s2decrypt/REPORT.md` — KEK, расшифровка, адреса загрузки чанков.
-- `re/work/hdzero/REPORT.md` — формат сэмплов, RFIC/AFE/lane, сверка с earlynerd/OpenDJI.
-- `notes/status.md` — сводка состояния.
-
 Смежные разделы: [02-memory.md](02-memory.md), [03-registers.md](03-registers.md), [05-interfaces.md](05-interfaces.md), [06-firmware.md](06-firmware.md).

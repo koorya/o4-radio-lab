@@ -158,16 +158,5 @@ SHARERAM `0x73000000..0x733FFFFF` общий для AP (MPU-регион), L1C �
 | `0x731C05D8`/`0x731C0637`/`0x731C06E9` | конфиг L1C, флаг стаба, селектор DMA | L1C / AP-модуль расширения | L1C |
 | `0x732F0000` | CTL стаба | AP-модуль расширения | стаб (L1C-контекст) |
 
-## Источники
-
-- `re/work/s2hook/REPORT.md`, `re/work/s2hook/live/REPORT_LIVE.md` — ITCM/DTCM/MPU AP, стаб, скан-слоты, кольца.
-- `re/work/s2amt/REPORT.md`, `re/work/s2amt_a/REPORT.md`, `re/work/s2amt_b/REPORT.md`, `re/work/s2amt_c/REPORT.md` — AMT-структура `0x71286BF0`, слоты, кольцо, отладочный вызов `0x73018028`.
-- `re/work/s2tbrp/REPORT.md` — TXBRP, кольца A/B, модулятор, аллокатор `0x7127a900`, буферы B.
-- `re/work/s2fm_prep/REPORT.md`, `re/work/s2fm_spec/REPORT.md` (§5–6), `re/work/s2fm_hw/REPORT.md` — кольцо, стаб, CTL, буфер строки, формат кадра.
-- `re/work/s2ntsc_live/REPORT.md` — устойчивое кольцо C8, заворот ±1024, буферы.
-- `re/work/txpath29696/REPORT.md`, `re/work/s2tx/REPORT.md` — таблица баз SPI, cfg-блок, селектор, теневой блок.
-- `re/work/m1cmp/REPORT.md`, `re/work/txhost/REPORT.md`, `re/work/txdfe/REPORT.md` — банк DMA, дескриптор, каналы TXDFE.
-- `re/work/s2kek/REPORT.md`, `re/work/s2decrypt/REPORT.md` — таблица ключей LK, адреса загрузки чанков, окно im.
-
 Смежные разделы: [01-platform.md](01-platform.md), [03-registers.md](03-registers.md),
 [05-interfaces.md](05-interfaces.md), [06-firmware.md](06-firmware.md).
