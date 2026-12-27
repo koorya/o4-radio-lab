@@ -140,8 +140,8 @@ per-unit KEK появляются в RAM LK (таблица `0x611149a8`, см. 
 ### 3.2. KEK
 
 Файл KEK — 48 Б = 3 × 16 Б в порядке **TBIE, TKIE, FCIE** (`unwrap.py --kek-file`). Берётся из таблицы
-`0x611149a8` (3 записи × `0x18`: 16-Б ключ + fourcc-id `+0x10`). **Байты в документацию не вносятся** —
-только порядок и источник (§5). [проверено]
+`0x611149a8` (3 записи × `0x18`: 16-Б ключ + fourcc-id `+0x10`). Байты в текстовые документы не
+вносятся; референсная копия этого юнита — `scripts/s2door/KEK.bin`. [проверено]
 
 ### 3.3. `unwrap.py` и известные ложные «NOT verified»
 
@@ -165,6 +165,9 @@ per-unit KEK появляются в RAM LK (таблица `0x611149a8`, см. 
 
 Все `plain_cksum` совпали с полем заголовка; `bootarea_BLLK` отличается от живого LK-дампа только в
 124 Б (рантайм-заполняемые указатели, в образе нули). [проверено]
+
+Референсные файлы `scripts/s2decrypt/out/plain/*_payload.bin` приложены (SHA-256 совпадают с
+таблицей; `bootarea_payload.bin` — `cd480e2ea18f4d57dd1c3870484d88dcb0b126b81dbea296318c2a61720f1323`).
 
 ---
 
@@ -284,8 +287,8 @@ vtable; хвост L1C2 `0x73060100..0x73068EFC` — seg1→bllk таблица 
    probe (чтение по адресу `T` из таблицы KEK `0x611149a8`, rel от базы `X=0x61150000`), размещает его в
    `X` загрузчиком чанков, на время сессии выставляет три слова в LK (`0x611039fc`←X, `0x611039ae`←`ldr r7`,
    `0x611039b4`←keyid `0x614`), делает `flash modem-pub_key bootarea.img` (mode 2), запускает probe — байты
-   выходят в `ttyS5`, вырезаются `parsecap.py`. Получаются 3×16 Б (TBIE/TKIE/FCIE) → файл KEK (48 Б, `0600`).
-   Детали mode 2 — в [05-interfaces.md](05-interfaces.md), §3. [проверено]
+   выходят в `ttyS5`, вырезаются `parsecap.py`. Получаются 3×16 Б (TBIE/TKIE/FCIE) → файл KEK (48 Б, `0600`;
+   референсная копия — `scripts/s2door/KEK.bin`). Детали mode 2 — в [05-interfaces.md](05-interfaces.md), §3. [проверено]
 2. **Расшифровка:** `unwrap.py --kek-file KEK.bin --in <part>.img --outdir plain/` для всех 6
    контейнеров; сверка `plain_cksum` и SHA-256 расшифрованного payload с таблицей §3.4. Чанки — в
    `out/plain/<name>_<tag>.bin`, payload — `<name>_payload.bin`. [проверено]

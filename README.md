@@ -108,6 +108,10 @@ sync→белое 5,0 МГц, без предыскажения и без цве
 > раскладывает эти файлы. Поэтому шаги 4–5 можно пропустить и идти сразу к шагу 6. Шаги 4–5 нужны,
 > если юнит другой сборки, картинку/параметры меняют (`mk_hook.sh`) или образы пересобираются из
 > своих KEK/payload'ов.
+>
+> **Длинный путь (шаги 4–5) — в репозитории.** Референсные `scripts/s2door/KEK.bin` (KEK этого юнита,
+> 48 Б) и расшифрованные payload'ы `scripts/s2decrypt/out/plain/*_payload.bin` приложены: шаги 4.2–4.3
+> воспроизводятся офлайн, без железа, и служат сверкой. Для другого юнита KEK свой — его получают п. 4.1.
 
 **4.1. Получить KEK своего юнита.** KEK (3×16 Б: TBIE/TKIE/FCIE) появляется в RAM LK после
 `flash modem-pub_key` (mode 2) по адресам `0x611149a8` / `0x611149c0` / `0x611149d8`. Чтение —
@@ -118,7 +122,8 @@ python3 -I stage_read.py 0x611149a8 48 KEK.bin      # 48 Б = 3 ключа
 ```
 `stage_read.py` сам переводит LK в fastboot (`reset; brload; fb`); если радио ещё под агентом —
 предварительно `s2ctl` с `agent 0` (как в `install_hook.py fresh`).
-`KEK.bin` держать `0600`, в репозиторий и документы байты ключей не вносить. Формат и схема —
+`KEK.bin` держать `0600`; байты ключей в текстовые документы не вносить. Референсная копия KEK этого
+юнита — `scripts/s2door/KEK.bin` (на другом юните KEK свой). Формат и схема —
 [06-firmware.md](reference/06-firmware.md).
 
 **4.2. Расшифровать стоковые образы.** Снять `ap/cp/dsp/l1c/scp/bootarea` из
@@ -133,7 +138,8 @@ for f in ap cp dsp l1c scp bootarea; do
 done
 ```
 Контроль: у всех совпадает `plain_cksum` (ap `0x46cf91a5`, cp `0x8240e8bd`, dsp `0x5d266452`,
-l1c `0x3a0fea61`, scp `0x4c8a41ac`, bootarea `0x3e86cba7`). Чанки — в `out/plain/*_payload.bin`.
+l1c `0x3a0fea61`, scp `0x4c8a41ac`, bootarea `0x3e86cba7`). Payload'ы — в `out/plain/*_payload.bin`
+(референсные лежат в `scripts/s2decrypt/out/plain/`; SHA-256 — [06-firmware.md](reference/06-firmware.md), §3.4).
 
 **4.3. Собрать stage-образы:**
 ```
