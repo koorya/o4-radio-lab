@@ -162,7 +162,8 @@ explicitly set).
   --out x.iq` writes 512 512 I/Q pairs; token comparison of the translated sources shows only
   comments and string literals changed.
 - `s2cam` kit was run on the module (v6c2, R5, color camera): `stat.sh` verdict `TOTAL: within
-  limits` (details — `reference/08-camera.md` §6).
+  limits` (details — `reference/08-camera.md` §6); receivers, signal quality and latency numbers —
+  `reference/09-receivers.md`.
 
 ## Requires hardware
 

@@ -18,7 +18,7 @@ Marks: `[verified]` — on the module/on air; `[by code]` — code analysis; `[m
 | Picture | luma 404×240, 6 bit (0…63 = 0…100 IRE); chroma 101×120, U/V int8, 0.5 IRE/code | `[verified]` |
 | Signal | color NTSC-M 525i: burst 9 cycles, subcarrier 3.579545 MHz, 227.5 cycles/line, 29.97 fps | `[verified]` |
 | Hook | AP extension module v6c2, greeting `fm bulk v6c2 hello b3 p12` | `[verified]` |
-| On air | analog TV on R5 shows the camera in color; counters within limits | `[verified]` |
+| On air | analog TV and the kepyur browser receiver on R5 show the camera in color; counters within limits | `[verified]` |
 
 The kit and run commands are in [../scripts/s2cam/README.md](../scripts/s2cam/README.md).
 
@@ -198,9 +198,20 @@ SHARERAM `0x73000000…0x733FFFFF` (see [02-memory.md](02-memory.md) §3):
 - `rx_task`: opens `usb0bulk10` when it appears, reads packets with the stock device API, calls
   `st_packet()` for streams and the O4B1 parser otherwise; logs `[O4RX]` and `[O4ST]` every 500 ticks. `[verified]`
 - v6c2 costs ~196 k clocks per slot on average (budget 624 k, 15 360 samples per slot), max ~320–405 k;
-  the v5 static card was ~246 k / up to 470 k. The gain came from reading SHARERAM and packets in
-  8-word batches (LDM/STM) with tables/buffers in DTCM and an assembly inner loop for the color row
-  (`fm_fast.h`; the C code is kept next to it for the host model). `[verified]`
+  the v5 static card was ~246 k / up to 470 k. The cost is dominated by memory: AP memory outside TCM
+  is non-cacheable (MPU regions TEX=1, C=0, B=0; [02-memory.md](02-memory.md)), a single SHARERAM
+  word read costs 63 clocks and a `.bss` word about 33. The first v6 build read the frame buffer and
+  packets word by word and did FNV and copies from `.bss`: 411 k average, 680 k max, `tight` +47,
+  `L` 4 (deadlines missed, no color accepted on air). v6c2 keeps the bits on air identical and
+  batches: SHARERAM and packet copies in 8-word LDM/STM (`cpy_w`), FNV 8 words at a time, tables
+  and the packet buffer in DTCM, an assembly color loop (`c6_pix`, 8 samples per pass) and
+  `fm_run8`, chroma computed once per two rows (`fm_fast.h`; the C code is kept next to it for the
+  host model). Per-slot costs before → after: picture line 17 510 → 8 580 (even) / 6 450 (odd)
+  clocks (SHARERAM read 8 012 → 1 183, pixel calculation ~9 500 → 5 080), FNV of a 406-word packet
+  13 470 → 1 290, packet copy 13 467 → 578. A/B builds with live counters on the bench: base 423 k,
+  no color 303, no chroma-row read 372, new RX only 387, new generation only 217, all new 201 k
+  (max 661 → 327 k); `cy max` came mostly from `rx_task` (same priority 0x1a) doing FNV and copies
+  inside a `tx_task` slot. `[verified]`
 - Image size 20 101 B of 32 768 B ITCM (12 667 B free); `.bss` is in `0x61180000`. Fallback image
   `hook_bulk_v6_noivopts.bin` (same bits on air, fewer clocks) is built with `-fno-ivopts`. `[verified]`
 
@@ -287,6 +298,12 @@ Measured on the module and on air (analog TV confirmed the color picture):
 | Pusher `cpu`, `late`, `err` | 14.8 ms/frame, 0, 0 | < 25 ms/frame |
 | Channel throughput (`bench --color`, no camera) | 4.94 MB/s, `errors=0` | ≥ 2.98 MB/s |
 | SoC temperature, steady color camera | 71–72 °C | watch cooling |
+| Receive, independent decoder (HackRF capture, tinkerglass-mod-analog v0.9.0): fields / torn lines | 48 (`SAT=1.0`) and 47 (`SAT=1.1`) / 0, color 40/40 and 39/39, burst 0.92 / 0.88 × nominal, corr Y 0.973 (field) / 0.995 (8-field) in both, corr Cb/Cr 0.847 / 0.872 (`SAT=1.0`) and 0.878 / 0.890 (`SAT=1.1`) | > 0.95 / > 0.6 |
+| Receive, 75 % color bars (same decoder): fields / torn lines, burst, hue, saturation | 47 / 0 of 9 360 lines, 0.87, color 39/39, ≤ 5.9° (limit 6°), 0.90–0.97; RGB error 8.0 avg / 26 max vs 1.4 / 6 in the model | in limits |
+| Receivers on the bench | analog TV `[verified]`; kepyur browser receiver (TP-Link Archer T4U v3 / T3U / T3U Plus over WebUSB) shows the live color picture `[verified]` | — |
+| Row age, camera row write → on air (per-row stream, v5 O4S1; v6 keeps the scheme with 4-row groups) | 10.7 ms average, 17.2 ms max (whole-frame buffering: 70.5 / 77.0 ms); camera bottom row written 11.1 ms after the field starts on air (was 48.8 ms before) | ≤ 15 / ≤ 25 ms |
+
+Receiver analysis, signal quality and latency details — [09-receivers.md](09-receivers.md).
 
 Known observation: in one 10-minute run the camera stalled once for ~4.4 s (the pusher saw unchanged
 rows, resynchronised twice and continued; the last frame stayed on air). The reason was not
@@ -357,6 +374,12 @@ Source files (`scripts/s2cam/src/`):
   and 75 % bars are not affected. `[model]`
 - On the bench, color bars showed hue errors up to 5.9° against a 6° tolerance (model: ≤ 1.2°); the signal
   bits are the same as in the model, so the difference accumulates in the RF path or in reception. `[verified]`
+- Low-frequency FM noise (horizontal streaks on single fields: 84 % of the noise power below 200 kHz,
+  peaks at 57, 94, 208, 302 kHz, black swing 2.5–3.2 IRE rms) and clicks (~5 900–6 400 per 10 s) are
+  present in captures; sync is not affected. Source not identified (module or capture receiver); it
+  keeps the third-party decoder's weak-picture mode on almost always. [09-receivers.md](09-receivers.md) §2.1. `[verified]`
+- Field 2 repeats the same 240 rows as field 1: the third-party decoder shows a 2.25-row vertical
+  jump 30 times/s. Not corrected. `[verified]`
 - SC/H is not maintained; four-field color phase is automatic. `[model]`
 - SoC temperature reaches 71–72 °C with the color camera running (53 °C without); cooling is advised. `[verified]`
 - Runs longer than 10 minutes and the one-off 4.4 s camera stall were not investigated further. `[verified]`

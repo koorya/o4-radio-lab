@@ -5,7 +5,10 @@ An open community procedure for the DJI O4 Lite radio module (Sparrow2, firmware
 modes, the encryption keys are taken from its own RAM, a test build with an extension module is
 assembled from the stock images, and the module transmits FM NTSC-M 525i on channel R5 — either a
 static test card (see "Picture") or, with the v6 extension module, live color video from the module's
-own camera (see "Live camera video").
+own camera (see "Live camera video"). The signal is received by an analog TV set and by the **kepyur**
+browser receiver (a TP-Link Archer T4U v3 / T3U / T3U Plus USB adapter over WebUSB); what a receiver
+expects, the verification receivers and the measured signal quality and latency are in
+[reference/09-receivers.md](reference/09-receivers.md).
 
 The approach is known in the FPV/DJI modding community and builds on public projects (MIT):
 [openO4](https://github.com/oxyp1e/openO4) — temporary RAM root-ADB and DUML transport,
@@ -62,8 +65,11 @@ adb -s 123456789ABCDEF shell chmod 755 /data/local/tmp/o4ntsc/s2ctl
 scripts/s2cam/flash_and_run.sh
 ```
 
-Check: the analog TV on R5 (5806.5 MHz) shows the test card or the camera picture; for the camera
-`scripts/s2cam/stat.sh CHECK` prints `TOTAL: within limits` (wait ~1 minute after start). To stop:
+Check: the analog TV on R5 (5806.5 MHz) shows the test card or the camera picture (the live color
+camera is also shown by the browser receiver kepyur, https://gilankpam.github.io/kepyur/, with a
+TP-Link Archer T4U v3 / T3U / T3U Plus adapter — [reference/09-receivers.md](reference/09-receivers.md));
+for the camera `scripts/s2cam/stat.sh CHECK` prints `TOTAL: within limits` (wait ~1 minute after
+start). To stop:
 `adb -s 123456789ABCDEF shell 'kill $(pidof s2bulk)'`; return to stock — §9.
 
 ## Picture
@@ -99,6 +105,7 @@ picture). The screen shows the test card from the picture above.
 
 Criterion: an analog receiver (TV set) shows this card — the picture appears `[verified]`. Signal
 parameters (deviation, frequencies, timings) are in [reference/07-ntsc.md](reference/07-ntsc.md).
+Receivers and what they expect — [reference/09-receivers.md](reference/09-receivers.md).
 
 Goggles 3 are not used in this procedure. Everything is volatile (the extension module and the layout
 are in the radio's RAM).
@@ -270,7 +277,9 @@ scripts/run.sh NAME
 ## 7. Check
 
 Receiver: an analog TV set, channel R5 (5806.5 MHz). The screen shows the test card from the picture
-above (the picture appears) `[verified]`.
+above (the picture appears) `[verified]`. The live color camera (v6) is also shown by the browser
+receiver **kepyur** (https://gilankpam.github.io/kepyur/, TP-Link Archer T4U v3 / T3U / T3U Plus over
+WebUSB) `[verified]`; receiver expectations and signal quality — [reference/09-receivers.md](reference/09-receivers.md).
 
 Module log (`out/cap_NAME.bin`, `O4FM` lines): `L0` (no lags), slot counter with step 1, ~107 thousand
 clocks per slot (out of 624 thousand), port queue 2 descriptors.
@@ -314,6 +323,8 @@ full stock guarantee, reboot the module.
 - The radio is on the internal bus — host `lsusb` does not show it; check alive/not via
   `cat /sys/bus/usb/devices/2-1/idProduct`. USB device numbers on the module's bus shift on every
   radio restart.
+- On the air there is low-frequency FM noise (horizontal streaks on single fields) and click noise in
+  captures; sync is not affected. Details — [09-receivers.md](reference/09-receivers.md), §2.1.
 
 ## Live camera video: color NTSC (extension module v6)
 
@@ -322,7 +333,10 @@ The kit also transmits the **module's own camera** live as color NTSC-M 525i on 
 `s2bulk_v6` and sent over USB bulk `usb0bulk10` to the v6 extension module (`hook_bulk_v6`), which
 generates color NTSC with burst and 3.579545 MHz subcarrier: luma 404×240 (6 bit), chroma 101×120
 (U/V 8 bit), 29.97 frames/s, 1798 packets/s (2.98 MB/s). On an analog TV the picture is live and
-color `[verified]`.
+color `[verified]`; it is also shown live in color by the **kepyur** browser receiver
+(https://gilankpam.github.io/kepyur/, a TP-Link Archer T4U v3 / T3U / T3U Plus over WebUSB)
+`[verified]`. Lab verification with HackRF captures and an independent third-party decoder, signal
+quality and streaming latency — [reference/09-receivers.md](reference/09-receivers.md).
 
 The camera mode uses its own hook image (`scripts/s2cam/img/hook.img`); the static images stay as
 they are. It is installed the same way as the static hook (same LK service path, nothing written to
@@ -339,9 +353,13 @@ Modes: `--mode color` (default), `--mode bars` (75 % color bars, no camera neede
 
 Check (`stat.sh NAME`): `L/tight` increment 0, clocks per slot average ~196 k / max < 600 k of 624 k,
 29.97 frames/s, 1798 packets/s, format 2, 60 groups, `bad/fix/err/skip/hole/late` 0, field phase
-~14 500 µs, `smin` ~800 µs; pusher `cpu` 14.8 ms/frame.
+~14 500 µs, `smin` ~800 µs; pusher `cpu` 14.8 ms/frame. Rows go on air while the camera is still
+writing the frame: the measured row age (camera row write → air) is 10.7 ms average, 17.2 ms max
+(70.5 / 77.0 ms with whole-frame buffering; measured on the per-row stream of v5, which v6 keeps
+with 4-row groups — [reference/09-receivers.md](reference/09-receivers.md), §3).
 
 Details — protocol O4S2, buffers, color signal and limits — in [reference/08-camera.md](reference/08-camera.md);
+receiver analysis and capture results — in [reference/09-receivers.md](reference/09-receivers.md);
 the kit and checklist — in [scripts/s2cam/README.md](scripts/s2cam/README.md).
 
 ## Not verified
@@ -352,6 +370,14 @@ the kit and checklist — in [scripts/s2cam/README.md](scripts/s2cam/README.md).
 - DMA burst tail: it does not end during a run.
 - Transmitter bandwidth beyond ±3.5 MHz from the carrier; the ±1024 wraparound point relative to the
   interpolator.
+- Low-frequency FM noise (horizontal streaks on single fields; 84 % of the noise power below 200 kHz,
+  peaks at 57, 94, 208 and 302 kHz): seen in HackRF captures, source not identified (module or
+  capture receiver); it does not affect sync — [reference/09-receivers.md](reference/09-receivers.md), §2.1.
+- Receiver measurements in [reference/09-receivers.md](reference/09-receivers.md) come from HackRF
+  captures and an offline decoder; kepyur was observed visually (live color camera only, not the
+  static card), its frame rate and color error were not measured.
+- Field 2 repeats the same 240 rows as field 1 (no half-line shift); the third-party decoder shows a
+  2.25-row vertical jump 30 times/s — [reference/09-receivers.md](reference/09-receivers.md), §1.2.
 
 ## License
 

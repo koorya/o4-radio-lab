@@ -141,8 +141,12 @@ Frame/line structure (own NTSC): two variants, details in [07-ntsc.md](07-ntsc.m
 Sample — `(uint16)I | Q<<16`; in FM the amplitude is 850 (peak after interpolation ~908, below the
 ±1024 wraparound). FM phase is not reset between slots or frames. `[verified]`
 
-Why the line buffer is in DTCM: `.bss` at `0x61180000` is non-cacheable, single reads from there eat
-the tick budget; tables are in ITCM (`const`), 32 samples into a stack buffer, then `stm`. `[verified]`
+Why buffers are in DTCM: AP memory outside TCM (`.bss` at `0x61180000`, SHARERAM) is non-cacheable
+(MPU TEX=1, C=0, B=0): a single SHARERAM word read costs 63 clocks, a `.bss` word about 33. Hence
+the line buffer is on the task stack: tables are in ITCM (`const`), 32 samples into a stack buffer,
+then `stm`. In the live camera mode (v6c2) SHARERAM and packet copies go in 8-word LDM/STM batches
+(127-word line read 8 012 → 1 183 clocks), FNV runs over 8 words at a time (406 words 13 470 →
+1 290), and tables, row and packet buffers live in DTCM — [08-camera.md](08-camera.md) §4. `[verified]`
 
 ## 6. Region summary (who writes / reads)
 

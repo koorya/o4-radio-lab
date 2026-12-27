@@ -1,8 +1,8 @@
 # Reference: O4 Lite radio module (Sparrow2), its TX path and synthetic NTSC
 
 The reference describes the system as it is: platform, memory and buffers, registers, the TXDFE
-descriptor and DMA, interfaces, firmware/images and the NTSC signal with the generator (static test
-card and live color camera). The
+descriptor and DMA, interfaces, firmware/images, the NTSC signal with the generator (static test
+card and live color camera), and receivers/verification. The
 reproduction procedure is in [../README.md](../README.md), the working kit in
 [../scripts/README.md](../scripts/README.md), third-party modules and their GitHub originals in
 [../third_party/README.md](../third_party/README.md).
@@ -24,6 +24,7 @@ table).
 | [06-firmware.md](06-firmware.md) | Firmware layout, IM\*H v2 format, image encryption and KEK, static analysis of AP/LK/L1C, procedure for obtaining your own plaintext images. |
 | [07-ntsc.md](07-ntsc.md) | 5.8 GHz FM video standard and NTSC-M 525i, the picture, generator and tables, extension module algorithm, AM variant. |
 | [08-camera.md](08-camera.md) | Live camera color NTSC (v6): camera ring and pusher, O4S1/O4S2 protocols, buffers and phase loop, color signal (burst, subcarrier, 6-bit luma), bench results, build and model. |
+| [09-receivers.md](09-receivers.md) | Receivers and verification: what an analog FM NTSC receiver (tinkerglass-mod-analog decoder) expects vs our signal, bench receivers (analog TV, kepyur browser receiver, HackRF captures), signal quality (low-frequency noise, clicks, color error), streaming latency. |
 
 ## Status marks
 

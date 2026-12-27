@@ -6,8 +6,10 @@ the v6 extension module, and the module transmits it from its FM/DMA path. It ru
 brought up as in the root [README](../../README.md) §1–3; the static test-card kit (`s2fm_hw/`,
 `s2hook/live/`) is unchanged and keeps its own hook image `s2hook/live/img/hook.img`.
 
-The camera mode is verified on the module and on air (analog TV shows the live color picture); signal
-and protocol details are in [reference/08-camera.md](../../reference/08-camera.md).
+The camera mode is verified on the module and on air (analog TV and the kepyur browser receiver show
+the live color picture); signal and protocol details are in
+[reference/08-camera.md](../../reference/08-camera.md), receivers and capture results in
+[reference/09-receivers.md](../../reference/09-receivers.md).
 
 ## Contents
 

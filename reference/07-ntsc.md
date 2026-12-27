@@ -84,7 +84,9 @@ The start of half-line `h` (0…1049) from the start of the frame in the standar
 
 **The extension module's grid is simpler:** the line is exactly 976 samples, the half-line 488, the frame 525·976 = **512 400**.
 The edges do not jitter by 1 sample (65 ns), and the frequencies are above nominal by 0.022 %: lines 15 737.70 Hz,
-fields 59.953 Hz. A television accepts such a deviation (picture is present) `[verified]`.
+fields 59.953 Hz. A television accepts such a deviation (picture is present) `[verified]`. Only the static-card
+mode keeps this simpler grid; the live camera mode (v6) uses the standard 976/977 grid —
+[08-camera.md](08-camera.md) §5.3.
 
 ### 2.2. Half-line layout
 
@@ -115,7 +117,10 @@ interlacing.
 
 Conversion: `f = 5.04 MHz·(1152 − card_pal)/1792`.
 
-**Color.** The 3.58 MHz color burst is not transmitted, the signal is black and white.
+**Color.** In the static card the 3.58 MHz color burst is not transmitted, the signal is black and
+white. In the live camera mode (v6, [08-camera.md](08-camera.md)) the burst and 3.579545 MHz
+subcarrier are transmitted, black is at blanking (0 IRE) and the line grid is 976/977; the static
+card keeps 7.5 IRE black and the 976-sample grid. Receiver expectations — [09-receivers.md](09-receivers.md).
 
 ---
 
